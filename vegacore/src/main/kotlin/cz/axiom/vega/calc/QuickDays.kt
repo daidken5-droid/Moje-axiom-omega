@@ -24,6 +24,9 @@ object QuickDays {
             val q = m.groupValues[1].ifEmpty { m.groupValues[2] }
             if (q.length !in 2..30) return null // nezrcadlit dlouhý vstup zpět
             val days = NameDays.daysOf(q)
+            val nick = NameDays.nickname(q)
+            if (days.isEmpty() && nick.isNotEmpty()) { val who = q.replaceFirstChar { it.uppercase() }
+                return nick.joinToString("; ", "$who – ") { n -> "$n má svátek ${NameDays.daysOf(n).joinToString(" a ") { "${it.second}. ${it.first}." }}" } + ".$note" }
             if (days.isEmpty()) return "Jméno „${q.replaceFirstChar { it.uppercase() }}“ jsem v kalendáři jmen nenašel (zkus základní tvar, třeba „Petr“, ne „Péťa“).$note"
             val name = NameDays.spelled(q) ?: q
             return "$name má svátek ${days.joinToString(" a ") { "${it.second}. ${it.first}." }}.$note" }

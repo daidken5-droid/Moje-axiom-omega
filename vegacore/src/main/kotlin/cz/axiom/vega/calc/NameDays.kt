@@ -382,6 +382,20 @@ object NameDays {
 
     private fun names(v: String) = v.split(Regex(",\\s*|\\s+a\\s+")).map { it.trim() }.filter { it.isNotEmpty() }
 
+    /**
+     * Nejběžnější domácké tvary (R11, 28. 11.) → jména v kalendáři; víceznačné tvary mají víc jmen (Míša = Michal i Michaela).
+     * Klíče bez diakritiky, malými písmeny.
+     */
+    internal val NICK = mapOf(
+        "jirka" to listOf("Jiří"), "honza" to listOf("Jan"), "jenik" to listOf("Jan"), "pepa" to listOf("Josef"), "pepik" to listOf("Josef"), "kuba" to listOf("Jakub"),
+        "franta" to listOf("František"), "tonda" to listOf("Antonín"), "mirek" to listOf("Miroslav"), "standa" to listOf("Stanislav"), "vasek" to listOf("Václav"), "pavlik" to listOf("Pavel"), "ondra" to listOf("Ondřej"), "vojta" to listOf("Vojtěch"),
+        "kaja" to listOf("Karel", "Karolína"), "peta" to listOf("Petr", "Petra"), "misa" to listOf("Michal", "Michaela"),
+        "verca" to listOf("Veronika"), "katka" to listOf("Kateřina"), "kata" to listOf("Kateřina"), "lucka" to listOf("Lucie"), "zuzka" to listOf("Zuzana"), "hanka" to listOf("Hana"),
+        "janca" to listOf("Jana"), "terka" to listOf("Tereza"), "maja" to listOf("Marie"), "marenka" to listOf("Marie"), "anicka" to listOf("Anna"),
+        "evka" to listOf("Eva"), "ivca" to listOf("Ivana"), "majka" to listOf("Marie"), "denca" to listOf("Denisa"), "nikca" to listOf("Nikola"), "kristy" to listOf("Kristýna"), "danca" to listOf("Daniela"), "dan" to listOf("Daniel"), "mila" to listOf("Miloslav", "Miloslava"))
+    /** Kalendářní jména pro domácký tvar, nebo prázdné (plné jméno z kalendáře sem nepatří – to řeší daysOf). */
+    fun nickname(name: String): List<String> = Text.fold(name).lowercase().trim().let { q -> if (spelled(q) != null) emptyList() else NICK[q].orEmpty() }
+
     /** Jméno tak, jak je zapsané v kalendáři („rene“ → „René“), nebo null. */
     fun spelled(name: String): String? { val q = Text.fold(name).lowercase().trim()
         return DATA.values.asSequence().flatMap { names(it).asSequence() }.firstOrNull { Text.fold(it).lowercase() == q } }
