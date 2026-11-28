@@ -21,6 +21,16 @@ object Quick {
             if (m.groupValues[1].isEmpty()) frac else dec?.let { "${m.groupValues[1]},$it" } ?: m.value }
     }
 
+    /**
+     * Poznámka pod rychlou odpovědí (R10, 28. 11.): odpověď s vlastním zdrojem („_(seznam jmenin…)_“) zůstane, jak je (dřív dvě poznámky
+     * pod sebou a „spočítáno“ u jmenin, které se nepočítají); kostka / mince / los = „náhodně“; jinak „spočítáno přesně“.
+     */
+    fun withNote(answer: String): String = when {
+        answer.contains("_(") -> answer
+        Regex("^(Padl[a]? |Náhodné číslo)").containsMatchIn(answer) -> "$answer\n\n_(náhodně v telefonu, bez modelu)_"
+        else -> "$answer\n\n_(spočítáno přesně v telefonu, bez modelu)_"
+    }
+
     /** Veřejné formátování čísla (mezery v tisících, desetinná čárka) pro jiné moduly. */
     fun fmtPublic(v: Double) = fmt(v)
     private fun fmt(v: Double): String {

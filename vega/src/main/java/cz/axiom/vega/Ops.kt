@@ -1224,7 +1224,7 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
             // nejdřív kurz ČNB: offline kalkulačka na převod měn bez kurzu odpoví „kurz neznám“ a ČNB by se nikdy nepoužilo
             currencyOnline(text)?.let { reply(chat, it); return }
             cz.axiom.vega.calc.SmallTalk.phoneAction(text)?.let { reply(chat, it); return }
-            offline(text)?.let { reply(chat, "$it\n\n_(spočítáno přesně v telefonu, bez modelu)_"); return }
+            offline(text)?.let { reply(chat, cz.axiom.vega.calc.Quick.withNote(it)); return }
         }
         // bez modelu (air-gap / žádný klíč): deterministické jádro AVIORu (čas, výpočty, převody), jinak srozumitelně proč ne
         if (settings.airgap || (engines.pick() == null && engines.pendingPaid().isEmpty())) {
@@ -1958,7 +1958,7 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
     private fun plainOf(t: String): String = t.replace(Regex("```\\w*\\n?"), "").replace(Regex("(?m)^\\|[ \\t:|-]*-[ \\t:|-]*\\|[ \\t]*\\n?"), "")
         .replace(Regex("(?m)^\\|(.*)\\|[ \\t]*$")) { m -> m.groupValues[1].split('|').joinToString("\t") { it.trim() } }
         .replace(Regex("(?m)^#{1,4} "), "").replace(Regex("\\*\\*(.+?)\\*\\*"), "$1").replace(Regex("(?m)^([ \\t]*)[*+-][ \\t]+"), "$1• ")
-        .replace(Regex("_\\(spočítáno přesně v telefonu, bez modelu\\)_"), "").replace(Regex("\\n{3,}"), "\n\n").trim()
+        .replace(Regex("_\\((?:spočítáno přesně|náhodně) v telefonu, bez modelu\\)_"), "").replace(Regex("\\n{3,}"), "\n\n").trim()
 
     /** Zapomenutí bez kopií: text se neopakuje, z historie chatu (kontext modelu) se vyřadí, navázaná kalkulace se smaže. */
     private fun forgetCmd(chat: String?, query: String, ws: Workspace?) {
