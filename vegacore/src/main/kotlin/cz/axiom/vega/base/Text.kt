@@ -17,6 +17,19 @@ object Text {
     fun fold(s: String): String = if (s.all { it.code < 128 }) s else spaces(s).let { sp -> marks.replace(Normalizer.normalize(sp, Normalizer.Form.NFD), "").let { if (it.length == sp.length) it else foldByChar(sp) } }
     private fun foldByChar(s: String): String = buildString(s.length) { s.forEach { c -> append(marks.replace(Normalizer.normalize(c.toString(), Normalizer.Form.NFD), "").firstOrNull() ?: c) } }
 
+    /**
+     * Vstup od uživatele před porozuměním (R8, 28. 11.): bez neviditelných znaků z kopírování (nulová mezera, měkký spojovník z Wordu,
+     * BOM) a bez uvozovek kolem celé zprávy („kolik je 2+2“). Délku nezachovává – jen na začátek zpracování, ne pro posuny v textu.
+     */
+    fun clean(raw: String): String {
+        var s = raw.replace('\u200B', ' ').replace(INVISIBLE, "").replace(Regex(" {2,}"), " ").trim() // nulová mezera mezi slovy = mezera
+        while (s.length >= 2 && s.first() in OPEN_Q && s.last() in CLOSE_Q && s.count { it in OPEN_Q || it in CLOSE_Q } == 2) s = s.substring(1, s.length - 1).trim()
+        return s
+    }
+    private val INVISIBLE = Regex("[\u200C\u200D\u2060\uFEFF\u00AD]")
+    private const val OPEN_Q = "\"'„“”‚‘«»"
+    private const val CLOSE_Q = "\"'“”‘’«»"
+
     /** Slova (písmena a číslice) delší než [min] znaků, malými písmeny. */
     fun words(s: String, min: Int = 3): List<String> = Regex("[\\p{L}\\p{Nd}]+").findAll(s.lowercase()).map { it.value }.filter { it.length >= min }.toList()
 }
