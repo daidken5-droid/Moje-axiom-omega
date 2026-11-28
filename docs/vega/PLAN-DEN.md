@@ -396,4 +396,35 @@ Telefon: NEOVĚŘENO – nové scénáře PHONE-CHECKLIST 16e (zápis větou); v
 
 ## Den 28. 11. 2026 (sobota) – oblasti: dopoledne komerční uživatel (zvyklý na ChatGPT/Claude) – co chybí / mate; odpoledne red team konzilium (vývojář, prompter, hacker, investor)
 
-- Návrh (D10, neopraveno): „Kdo má dnes svátek?“ bez modelu – chce přesnou tabulku českého kalendáře jmen (366 položek) z ověřeného zdroje, ne zpaměti. Do té doby poctivě „potřebuji model“.
+- Návrh (D10) → vyřešeno v D12: kalendář jmen z ověřené tabulky (cs.wikipedia, 366 dní), ne zpaměti.
+
+### Uzávěrka dne 28. 11. 2026 (20:02)
+Testy na konci dne: Kotlin 530/0 (ráno 469), UI composer/audit/robust/xss 4/4. CI: 29 běhů #291–#319, všechny zelené, žádný pád.
+30 commitů (D1–D14 dopoledne, R1–R15 odpoledne). Každá změna má test, který bez ní padá; R15 (fuzz) je hlídací test bez nálezu.
+
+| Kolo | Změna / skutečný nález | Test |
+|---|---|---|
+| D1, D4, D5, D7 | výtah bez modelu: „Shrň mi tohle: …“, text na dalším řádku, „shrň to“ po vloženém článku, příloha + „o čem to je?“, TL;DR / summarize / zhrň | TextDigestTest, OpsOfflineDigestTest |
+| D2, D8, D9 | odpovědi na otázky o VEGA (vs. ChatGPT, data, cena, model), povely „nový chat“, „/new“, „/help“, „stop“ | SmallTalkMetaTest |
+| D3, D6 | refaktoring: hlášky Bez sítě z jednoho místa (`AirgapText`, dřív 8 kopií), výtah z jednoho místa (`TextDigest.render`) | AirgapTextTest |
+| D10, D11 | „o kolik je X víc než Y v procentech“, dva zlomky přesně („1/3 + 1/4 = 7/12“) | PercentPhrasingTest, FractionAnswerTest |
+| D12, R11, R14 | jmeniny: dnes / zítra / včera / datum („3. března“), „kdy má svátek Petr“, domácké tvary (Jirka, Míša → obě jména) | NameDaysTest, NameDayNicknameTest, NameDayDateTest |
+| D13 | svátky podle zákona 245/2000 Sb., hodiny ± doba, doba jízdy, „přičti / odečti DPH“; 1. 5. a 25. 12. opraveny na „ostatní svátek“ | EverydayPhrasingTest |
+| D14, R4 | BMI, římská čísla, kostka / mince / los; refaktoring `CzCalendar`, `QuickMore`, `QuickDays` (Quick.kt 695 → 616 ř.) | QuickMoreTest, QuickDaysTest |
+| R1 hacker | **tiché špatné odpovědi**: „10:00 + 99999999999 h“ = 10:00, přetečení Int, „99 % DPH“ počítáno jako 21 %, prázdné „trvá  “, zrcadlení 10 000 znaků, svátky roku 1 | QuickRedTeamTest |
+| R2 prompter | „co je CV / XL / CD / DIV“ vracelo římské číslo místo vysvětlení; holé „kostka“ házelo | QuickPrompterTest |
+| R3 investor | „co umíš?“ neznalo nic z dneška; příklady teď ověřuje test (nápověda nezastará) | CapabilityListTest |
+| R5 hacker | výtah citoval U+202E (obrácené číslo účtu) a 50 000 znaků bez teček | TextDigestRedTeamTest |
+| R6 prompter | dlouhý popis problému s otázkou dostal „výtah“ vlastních slov | TextDigestQuestionTest |
+| R7 vývojář | **pevná mezera U+00A0 vypnula všechny odpovědi bez modelu** („co⍽umíš“, „1⍽500 + 300“) – oprava v `Text.fold` | UnicodeSpaceTest |
+| R8, R9 | pomlčka z autokorekce jako minus, nulová mezera / měkký spojovník, uvozovky kolem dotazu (`Text.clean`); „5²“, „½ z 300“, „1½ l“ | TypographyInputTest, SuperscriptFractionTest |
+| R10 | poznámka pod odpovědí: jmeniny bez „spočítáno“ (dřív dvě poznámky), kostka „náhodně“ | OpsQuickNoteTest |
+| R12 | navazující „a zítra?“, „a v květnu?“, „a Pavel?“ – dřív webová rešerše | QuickDaysFollowUpTest, OpsFollowUpTest |
+| R13 | přijímací sonda 18 dotazů přes Ops – vše správně; čeština kalendáře („29. 6..“, „v 2026“) | QuickDaysWordingTest |
+| R15 | fuzz 5 000 vstupů – bez výjimky, nejpomalejší pod 500 ms (hlídací test) | QuickFuzzTest |
+
+Poslední APK dne: `VEGA-ff8e98d.apk` (release arm64-v8a, podpis CN=AVIOR CI), 39 966 910 B,
+SHA-256 `84568bbe6d0fcf5134bcc64b923ecfc1705fa93c2cb260dc2c8c3fba0d61fb18` (CI #319, shodné se SHA256SUMS.txt v artefaktu).
+Telefon: NEOVĚŘENO – vše z dneška běží jen v testech (Robolectric + Chromium). Hlavně ověřit: zda klávesnice telefonu posílá
+pevnou mezeru / pomlčku (R7, R8), „kdo má dnes svátek“ a „a zítra?“ v Bez sítě, výtah z vloženého článku a z přiložené DOCX.
+Návrh na zítra (neděle): docs vs. realita – uživatelská nápověda neuvádí dnešní offline dovednosti; PHONE-CHECKLIST doplnit o body výše.
