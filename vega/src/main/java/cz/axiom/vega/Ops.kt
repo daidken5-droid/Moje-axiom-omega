@@ -923,6 +923,9 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
         if (lastTable != null && lastTable.headers.any { cz.axiom.vega.base.Text.fold(it).lowercase().startsWith("castk") } && exportFollowUp(chatId, lastTable, text)) { note { selftune.routed("export výpisu") }; return }
         // „kde bydlím?“ / „jak se jmenuju?“ – z paměti, bez modelu i bez sítě (dřív „na tohle potřebuji model v cloudu“)
         if (msgAtt.isEmpty()) memory.recall(text, ws?.let { "project:${it.root.name}" })?.let { a -> reply(chatId, a); note { selftune.routed("paměť – vlastní údaj") }; return }
+        // „a zítra?“ / „a Pavel?“ po otázce na jmeniny nebo svátky (R12) – navázat jako ChatGPT, bez modelu; před routerem (jinak „a Pavel“ = web)
+        if (msgAtt.isEmpty() && chatId != null && text.length <= 30) prevUserText(chatId)?.let { cz.axiom.vega.calc.QuickDays.followUp(it, text) }?.let { offline(it) }
+            ?.let { a -> reply(chatId, cz.axiom.vega.calc.Quick.withNote(a)); note { selftune.routed("navazující otázka – kalendář") }; return }
         if (decide(chatId, text, ws)) { note { selftune.routed("přímý výpočet/důkazy/export") }; return }
         val intent = Router.route(text, Router.Ctx(msgAtt.isNotEmpty(), lastAttachment()?.name, ws != null, lastResultRun?.let { resultInChat(chatId, it) } == true, procedures, msgAtt.size, learned = tuning.active()))
         note { selftune.routed(SelfTune.area(intent)) }
@@ -1170,6 +1173,10 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
     private fun llmOrNull(chat: String?, messages: List<ChatMessage>, consent: Pair<String, List<String>>?, visible: Boolean = true): String? =
         if (settings.airgap || (engines.pick() == null && engines.pendingPaid().isEmpty())) null else llm(chat, messages, consent, visible = visible)
 
+    /** Předchozí zpráva uživatele v chatu (ta před právě poslanou), plné znění; null = žádná. */
+    private fun prevUserText(chat: String): String? = messages(chat).let { a -> (a.length() - 1 downTo 0).map { a.getJSONObject(it) }.filter { it.optString("role") == "user" }.drop(1).firstOrNull() }
+        ?.let { m -> m.optString("full").ifBlank { m.optString("text") } }
+
     /** Bez modelu: jednoduché věci (čas, výpočty, převody) z deterministického jádra AVIORu. */
     private fun offline(text: String): String? = runCatching {
         cz.axiom.vega.calc.Quick.answer(text)
@@ -1236,8 +1243,7 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
                 if (att != null) { if (TD.followUp(text)) runCatching { attText(att) }.getOrNull()?.let { TD.summarize(it) }?.let { pick ->
                     reply(chat, TD.render(pick, att.name, pasted = false, airgap = settings.airgap)); return }
                     return@run }
-                val prevUser = if (TD.followUp(text) && chat != null) messages(chat).let { a -> (a.length() - 1 downTo 0).map { a.getJSONObject(it) }.filter { it.optString("role") == "user" }.drop(1).firstOrNull() }
-                    ?.let { m -> m.optString("full").ifBlank { m.optString("text") } } else null
+                val prevUser = if (TD.followUp(text) && chat != null) prevUserText(chat) else null
                 val pasted = TD.isPastedText(text)
                 val body = TD.request(text) ?: prevUser?.takeIf { it.length >= 150 } ?: text.takeIf { pasted }
                 body?.let { TD.summarize(it) }?.let { pick ->

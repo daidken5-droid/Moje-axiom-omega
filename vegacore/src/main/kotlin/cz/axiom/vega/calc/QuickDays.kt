@@ -7,6 +7,24 @@ import java.time.temporal.ChronoUnit
 object QuickDays {
     fun answer(t: String, today: LocalDate): String? = nameDay(t, today) ?: holidays(t, today)
 
+    /**
+     * Navazující otázka (R12, 28. 11.): krátké „a zítra?“, „a v květnu?“, „a Pavel?“ po otázce na jmeniny / svátky → plný dotaz pro Quick,
+     * jinak null. [prev] = předchozí zpráva uživatele ve stejném chatu.
+     */
+    fun followUp(prev: String, text: String): String? {
+        fun n(s: String) = cz.axiom.vega.base.Text.fold(cz.axiom.vega.base.Text.clean(s)).lowercase().trim().trimEnd('?', '.', '!', ' ').replace(Regex("\\s+"), " ")
+        val p = n(prev); val t = n(text)
+        if (t.length > 30 || !t.startsWith("a ")) return null
+        Regex("^a (?:kdo )?(dnes|dneska|zitra|vcera|pozitri)$").find(t)?.let { m ->
+            return if (Regex("kdo (?:ma|slavi)").containsMatchIn(p) && Regex("svatek|jmeniny").containsMatchIn(p)) "kdo ma ${m.groupValues[1]} svatek" else null }
+        Regex("^a (?:v|ve) ([a-z]+)$").find(t)?.let { m ->
+            return if (m.groupValues[1] in MONTHS_IN && Regex("svatky|svatek v ").containsMatchIn(p)) "statni svatky v ${m.groupValues[1]}" else null }
+        Regex("^a ([a-z]{2,30})$").find(t)?.let { m ->
+            val name = m.groupValues[1]
+            return if (Regex("^(?:a )?kdy (?:ma|slavi)").containsMatchIn(p) && (NameDays.daysOf(name).isNotEmpty() || NameDays.nickname(name).isNotEmpty())) "kdy ma svatek $name" else null }
+        return null
+    }
+
     private val DAYS = listOf("pondělí", "úterý", "středa", "čtvrtek", "pátek", "sobota", "neděle")
     private fun daysCz(n: Long) = "$n " + when { n == 1L -> "den"; n in 2..4 -> "dny"; else -> "dní" }
 
