@@ -10,7 +10,11 @@ object Text {
     fun pluralWord(n: Number, one: String, few: String, many: String): String = when (n.toLong()) { 1L -> one; in 2L..4L -> few; else -> many }
     private val marks = Regex("\\p{Mn}+")
     /** „Příliš žluťoučký“ → „Prilis zlutoucky“ (stejná délka u češtiny, bezpečné pro posuny v textu). Čisté ASCII beze změny a bez normalizace (rychle). */
-    fun fold(s: String): String = if (s.all { it.code < 128 }) s else marks.replace(Normalizer.normalize(s, Normalizer.Form.NFD), "").let { if (it.length == s.length) it else foldByChar(s) }
+    // R7 (28. 11.): pevná a úzká mezera (U+00A0, U+202F… z klávesnice nebo kopírování z webu) → obyčejná mezera 1:1. Regex „\\s“ je nebere,
+    // takže „co⍽umíš“, „1⍽500 + 300“ nebo „kdo má⍽dnes svátek“ dřív nedostaly žádnou odpověď.
+    private fun spaces(s: String) = if (s.none { it in UNI_SPACES }) s else buildString(s.length) { s.forEach { append(if (it in UNI_SPACES) ' ' else it) } }
+    private const val UNI_SPACES = "\u00A0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A\u202F\u205F\u3000"
+    fun fold(s: String): String = if (s.all { it.code < 128 }) s else spaces(s).let { sp -> marks.replace(Normalizer.normalize(sp, Normalizer.Form.NFD), "").let { if (it.length == sp.length) it else foldByChar(sp) } }
     private fun foldByChar(s: String): String = buildString(s.length) { s.forEach { c -> append(marks.replace(Normalizer.normalize(c.toString(), Normalizer.Form.NFD), "").firstOrNull() ?: c) } }
 
     /** Slova (písmena a číslice) delší než [min] znaků, malými písmeny. */
