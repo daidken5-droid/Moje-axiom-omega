@@ -25,6 +25,7 @@ object QuickDays {
         return null
     }
 
+    private val MONTHS_GEN = listOf("ledna", "unora", "brezna", "dubna", "kvetna", "cervna", "cervence", "srpna", "zari", "rijna", "listopadu", "prosince")
     private val DAYS = listOf("pondělí", "úterý", "středa", "čtvrtek", "pátek", "sobota", "neděle")
     private fun daysCz(n: Long) = "$n " + when { n == 1L -> "den"; n in 2..4 -> "dny"; else -> "dní" }
 
@@ -38,6 +39,13 @@ object QuickDays {
             val has = if (w == "vcera") "měl/a" else "má"
             return if (v.contains(" svátek") && v.endsWith(")") || v == "Tři králové") "$label (${d.dayOfMonth}. ${d.monthValue}.) je $v – jmeniny v kalendáři nejsou.$note"
                    else "$label (${d.dayOfMonth}. ${d.monthValue}.) $has svátek $v.$note" }
+        // R14: konkrétní datum – „kdo má svátek 24. 12.“, „kdo má 3. března svátek“ (rok přestupný, ať jde i 29. 2.)
+        Regex("^(?:a )?kdo (?:ma|slavi) (?:(?:svatek|jmeniny) )?(\\d{1,2})\\. ?(\\d{1,2}\\.?|[a-z]+)(?: (?:svatek|jmeniny))?$").find(t)?.let { m ->
+            if (!Regex("svatek|jmeniny").containsMatchIn(t)) return null
+            val mo = m.groupValues[2].trimEnd('.').let { it.toIntOrNull() ?: (MONTHS_GEN.indexOf(it) + 1).takeIf { i -> i > 0 } } ?: return null
+            val d = runCatching { LocalDate.of(2024, mo, m.groupValues[1].toInt()) }.getOrNull() ?: return null
+            val v = NameDays.on(d.monthValue, d.dayOfMonth) ?: return null
+            return if (v.endsWith(")") || v == "Tři králové") "${d.dayOfMonth}. ${d.monthValue}. je $v – jmeniny v kalendáři nejsou.$note" else "${d.dayOfMonth}. ${d.monthValue}. má svátek $v.$note" }
         Regex("^(?:a )?kdy (?:ma|slavi|miva) (?:svatek|jmeniny) ([a-z]+)$|^(?:a )?kdy (?:ma|slavi) ([a-z]+) (?:svatek|jmeniny)$").find(t)?.let { m ->
             val q = m.groupValues[1].ifEmpty { m.groupValues[2] }
             if (q.length !in 2..30) return null // nezrcadlit dlouhý vstup zpět
