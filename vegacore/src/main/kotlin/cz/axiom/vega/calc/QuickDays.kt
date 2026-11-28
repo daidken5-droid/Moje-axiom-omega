@@ -44,15 +44,17 @@ object QuickDays {
             val days = NameDays.daysOf(q)
             val nick = NameDays.nickname(q)
             if (days.isEmpty() && nick.isNotEmpty()) { val who = q.replaceFirstChar { it.uppercase() }
-                return nick.joinToString("; ", "$who – ") { n -> "$n má svátek ${NameDays.daysOf(n).joinToString(" a ") { "${it.second}. ${it.first}." }}" } + ".$note" }
+                return nick.joinToString("; ", "$who – ") { n -> "$n má svátek ${NameDays.daysOf(n).joinToString(" a ") { "${it.second}. ${it.first}." }}" } + note }
             if (days.isEmpty()) return "Jméno „${q.replaceFirstChar { it.uppercase() }}“ jsem v kalendáři jmen nenašel (zkus základní tvar, třeba „Petr“, ne „Péťa“).$note"
             val name = NameDays.spelled(q) ?: q
-            return "$name má svátek ${days.joinToString(" a ") { "${it.second}. ${it.first}." }}.$note" }
+            return "$name má svátek ${days.joinToString(" a ") { "${it.second}. ${it.first}." }}$note" }
         return null
     }
 
     private val MONTHS_IN = listOf("lednu", "unoru", "breznu", "dubnu", "kvetnu", "cervnu", "cervenci", "srpnu", "zari", "rijnu", "listopadu", "prosinci")
-    private fun hd(d: LocalDate, n: String) = "${d.dayOfMonth}. ${d.monthValue}. ${DAYS[d.dayOfWeek.value - 1]} – $n"
+    private val MONTHS_IN_CZ = listOf("lednu", "únoru", "březnu", "dubnu", "květnu", "červnu", "červenci", "srpnu", "září", "říjnu", "listopadu", "prosinci")
+    /** „čtvrtek 24. 12. – Štědrý den“, s rokem „čtvrtek 24. 12. 2026 – Štědrý den“ (R13: dřív „24. 12. čtvrtek – Štědrý den 2026“). */
+    private fun hd(d: LocalDate, n: String, year: Boolean = false) = "${DAYS[d.dayOfWeek.value - 1]} ${d.dayOfMonth}. ${d.monthValue}.${if (year) " ${d.year}" else ""} – $n"
 
     internal fun holidays(t: String, today: LocalDate): String? {
         if (Regex("^(?:je|bude|mame) (?:dnes|dneska) (?:nejaky )?(?:svatek|statni svatek|volno)$|^(?:jaky|kdo ma) (?:je )?(?:dnes|dneska) svatek$").matches(t)) {
@@ -65,10 +67,11 @@ object QuickDays {
             val y = m.groupValues[2].toIntOrNull() ?: today.year
             if (y !in 2001..2200) return null // zákon 245/2000 Sb. platí od 2001; dřív/daleko dopředu nehádat
             val l = CzCalendar.holidays(y).filter { it.first.monthValue == mi + 1 }
-            return if (l.isEmpty()) "V ${m.groupValues[1]} $y není žádný státní ani jiný svátek (den volna)." else "Svátky (dny volna) v $y: " + l.joinToString("; ") { hd(it.first, it.second) } + "." }
+            val month = MONTHS_IN_CZ[mi]
+            return if (l.isEmpty()) "V ${month} $y není žádný státní ani jiný svátek (den volna)." else "Svátky (dny volna) v ${month} $y: " + l.joinToString("; ") { hd(it.first, it.second) } + "." }
         if (Regex("^(?:kdy (?:je|bude) )?(?:dalsi|nejblizsi|pristi) (?:statni )?svatek$|^kdy je (?:dalsi|nejblizsi|pristi) volno$").matches(t)) {
             val n = (CzCalendar.holidays(today.year) + CzCalendar.holidays(today.year + 1)).first { it.first.isAfter(today) }
-            return "Nejbližší svátek (den volna): ${hd(n.first, n.second)} ${n.first.year}, za ${daysCz(ChronoUnit.DAYS.between(today, n.first))}." }
+            return "Nejbližší svátek (den volna): ${hd(n.first, n.second, year = true)}, za ${daysCz(ChronoUnit.DAYS.between(today, n.first))}." }
         Regex("^(?:je|bude|byl) (\\d{1,2})\\. ?(\\d{1,2})\\.?(?: ?(\\d{4}))? (?:statni )?svatek$").find(t)?.let { m ->
             val y = m.groupValues[3].toIntOrNull() ?: today.year
             if (y !in 2001..2200) return null
