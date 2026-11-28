@@ -10,6 +10,17 @@ import java.time.temporal.ChronoUnit
  * jednotek, počet dní mezi daty, čas a datum. Jen když si je odpověď jistá – jinak null (rozhodne model nebo nic).
  */
 object Quick {
+    // R9 (28. 11.): horní indexy („5²“, „2¹⁰“) → mocnina; zlomkový znak sám („½ z 300“, „¼ + ½“) → „1/2“ (přesně, umí to zlomky),
+    // za číslicí („1½ l“) → desetinné číslo, jen když je přesné (⅓ ne). Cíleně, ne NFKC – ta by z „5²“ udělala „52“.
+    private const val SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹"
+    private val FRAC = mapOf('½' to ("1/2" to "5"), '¼' to ("1/4" to "25"), '¾' to ("3/4" to "75"), '⅛' to ("1/8" to "125"), '⅕' to ("1/5" to "2"), '⅓' to ("1/3" to null), '⅔' to ("2/3" to null))
+    private fun typo(s: String): String {
+        if (s.none { it in SUP || it in FRAC }) return s
+        val sup = Regex("(?<=[\\d)])[$SUP]+").replace(s) { m -> "^" + m.value.map { SUP.indexOf(it) }.joinToString("") }
+        return Regex("(\\d*)([½¼¾⅛⅕⅓⅔])").replace(sup) { m -> val (frac, dec) = FRAC.getValue(m.groupValues[2][0])
+            if (m.groupValues[1].isEmpty()) frac else dec?.let { "${m.groupValues[1]},$it" } ?: m.value }
+    }
+
     /** Veřejné formátování čísla (mezery v tisících, desetinná čárka) pro jiné moduly. */
     fun fmtPublic(v: Double) = fmt(v)
     private fun fmt(v: Double): String {
@@ -23,7 +34,7 @@ object Quick {
 
     fun answer(input: String, now: java.time.ZonedDateTime = java.time.ZonedDateTime.now()): String? {
         // R8: pomlčka / matematické minus mezi čísly („10 – 3“, „1 200 − 15 %“ – autokorekce klávesnice, kopírování) = minus
-        val raw = Text.clean(input).replace(Regex("(?<=[\\d)%])\\s*[–—−]\\s*(?=[\\d(])"), " - ")
+        val raw = typo(Text.clean(input)).replace(Regex("(?<=[\\d)%])\\s*[–—−]\\s*(?=[\\d(])"), " - ")
         val t0 = Text.fold(raw).lowercase().trim().trimEnd('?', '.', '!', ' ').let { if (Regex("^[\\d\\s.,+\\-*/×·:÷^()x]+=$").matches(it)) it.dropLast(1).trim() else it }
             .replace(Regex("^kolko "), "kolik ").replace(Regex("(?<![a-z])percent"), "procent").replace("vianoc", "vanoc") // slovensky
             .replace(Regex("(?<=\\d)\\s*(procent[a-z]*|procenta)(?![a-z])"), " %")
