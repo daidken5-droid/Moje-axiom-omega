@@ -22,7 +22,7 @@ class MindTest {
         listOf("napiš mi e-mail šéfovi", "co je CV", "Operation Prato").forEach { assertEquals(Mind.Pass, Mind.decide(Mind.Turn(it, now)), it) }
     }
 
-    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("paměť", "navazující otázka", "telefon", "výtah", "rychlé výpočty", "malé řeči"), Mind.skills.map { it.name })
+    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("výpis", "paměť", "navazující otázka", "telefon", "výtah", "rychlé výpočty", "malé řeči"), Mind.skills.map { it.name })
 
     /** K3: malé řeči jen bez modelu – s modelem „ahoj“ patří rozhovoru s modelem. */
     @Test fun smallTalkOnlyWithoutModel() {
@@ -57,4 +57,8 @@ class MindTest {
         assertIs<Mind.Answer>(Mind.decide(Mind.Turn("kde bydlím?", now, recall = recall))).let { assertEquals(Mind.Source.PAMET, it.source); assertTrue(it.text.contains("Brně")) }
         assertIs<Mind.Answer>(Mind.decide(Mind.Turn("kolik je 2 + 2", now, recall = recall))).let { assertEquals(Mind.Source.VYPOCET, it.source) }
     }
+
+    /** K3 + K4: útraty jen nad výpisem z této konverzace – bez tabulky dovednost „výpis“ mlčí (nic se nedomýšlí). */
+    @Test fun statementNeedsThisChatsTable() =
+        assertEquals(Mind.Pass, Mind.decide(Mind.Turn("kolik jsem utratil za jídlo?", now), only = setOf("výpis")))
 }

@@ -925,7 +925,8 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
         val lastTable = if (msgAtt.isEmpty()) lastRunIn(chatId)?.results?.firstOrNull()?.value as? Value.Table else null
         // předchozí otázka v tomto chatu (pro „a v říjnu?“, „a za benzín?“) – aktuální zpráva už je v historii jako poslední
         val prevQ = if (lastTable != null && chatId != null) prevUserText(chatId) else null
-        lastTable?.let { tb -> Statement.spendQuery(tb, text, prevQ) }?.let { a -> reply(chatId, a); note { selftune.routed("útraty z výpisu") }; return }
+        lastTable?.let { tb -> cz.axiom.vega.mind.Mind.decide(cz.axiom.vega.mind.Mind.Turn(text, prev = prevQ, table = tb), only = setOf("výpis")) as? cz.axiom.vega.mind.Mind.Answer }
+            ?.let { a -> reply(chatId, a.text); note { selftune.routed("jádro: ${a.skill} (${a.source.label})") }; return }
         if (lastTable != null && lastTable.headers.any { cz.axiom.vega.base.Text.fold(it).lowercase().startsWith("castk") } && exportFollowUp(chatId, lastTable, text)) { note { selftune.routed("export výpisu") }; return }
         // „kde bydlím?“ / „jak se jmenuju?“ – z paměti, bez modelu i bez sítě (dřív „na tohle potřebuji model v cloudu“)
         // „kde bydlím?“ (paměť) a „a zítra?“ (navazující otázka) – kognitivní jádro před routerem, jen tyto dvě dovednosti (K3)
