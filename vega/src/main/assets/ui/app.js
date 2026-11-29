@@ -491,7 +491,7 @@ function closeSheet(silent) {
 
 function plusSheet() {
   sheet(`<h2>Přidat</h2><div class="list">
-    <button class="row" data-act="pick"><b>📎</b><span class="grow"><b>Soubor</b><small>CSV, log, JSON, PDF, fotka dokumentu…</small></span></button>
+    <button class="row" data-act="pick"><b>📎</b><span class="grow"><b>Soubor</b><small>PDF, Word, Excel, CSV, fotka dokumentu…</small></span></button>
     <button class="row" data-act="findDocs"><b>🔎</b><span class="grow"><b>Najít v dokumentech</b><small>hledání v souborech, které už znám (i bez sítě)</small></span></button>
     <button class="row" data-act="tools"><b>⌘</b><span class="grow"><b>Nástroje</b><small>diff, kontrolní součty, inspektory, čtení URL…</small></span></button>
   </div>

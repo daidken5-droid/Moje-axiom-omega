@@ -66,6 +66,8 @@ assert.deepEqual(calls.filter(c=>c[0]==='copyText').map(c=>c[1].trim()),['consol
 assert.equal(run("chatPlain([{role:'user',text:'kolik je 2+2'},{role:'vega',text:'**4**\\n\\n_(spočítáno přesně v telefonu, bez modelu)_'}],'Počty')"),'Počty\n\nJá: kolik je 2+2\n\nVEGA: 4');
 // neděle 29. 11. (dokumentace vs. skutečnost): poznámka u kostky / mince z R10 se při kopírování maže stejně jako „spočítáno přesně“
 assert.equal(run("plainText('Padla 4.\\n\\n_(náhodně v telefonu, bez modelu)_')"), 'Padla 4.');
+// neděle 29. 11.: nabídka „+“ nesmí zamlčet Word a Excel (Extract je čte, výběr souborů je bere – */*)
+{ run('globalThis.__realSheet=sheet; sheet=h=>{globalThis.__sheet=h}'); run('plusSheet()'); const html=run('globalThis.__sheet'); run('sheet=globalThis.__realSheet'); assert.match(html,/Word/); assert.match(html,/Excel/); }
 // feature freeze: úvod max 6 akcí; Hardware/WiFi/Projekty nejsou v „+“ ani v menu
 mock.home={buttons:[1,2,3,4,5,6,7].map(i=>({id:'b'+i,name:'Tlačítko '+i,inputKind:'BYTES'})),engine:true,project:{name:'P'}};run("S.space={kind:'chat',id:'c0'}");
 assert.ok((run('emptyState()').match(/data-act="(runBtn|say|pick|findDocs|freeSetup|pickModel)"/g)||[]).length<=6,'úvod má mít nejvýš 6 akcí');
