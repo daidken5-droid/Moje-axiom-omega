@@ -926,15 +926,17 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
                 recall = { q -> memory.recall(q, ws?.let { "project:${it.root.name}" }) }, last = lastCore,
                 tariff = kv.read(tk)?.let { cz.axiom.vega.core.Econ.Tariff.parse(it) }?.let { cz.axiom.vega.mind.Mind.Saved(it, System.currentTimeMillis() - kv.modified(tk)) },
                 econ = kv.read(ek)?.let { cz.axiom.vega.core.Econ.Unit.parse(it) }?.let { cz.axiom.vega.mind.Mind.Saved(it, System.currentTimeMillis() - kv.modified(ek), sameChat = kv.read("$ek.chat") == (chatId ?: "temp")) },
-                inProject = scope != "global")
+                inProject = scope != "global", canSelfUpdate = vault.has("github"))
             // jádro rozhodne (útraty z tabulky, uložit do Excelu, „proč?“, „kde bydlím?“, „a zítra?“), aplikace vykoná
-            when (val d = cz.axiom.vega.mind.Mind.decide(turn, only = setOf("vysvětlení", "výpis", "export", "paměť", "navazující otázka", "součin", "bod zvratu", "tarif"))) {
+            when (val d = cz.axiom.vega.mind.Mind.decide(turn, only = setOf("vysvětlení", "výpis", "export", "paměť", "navazující otázka", "samoúprava", "rozšíření", "součin", "bod zvratu", "tarif"))) {
                 is cz.axiom.vega.mind.Mind.Answer -> { mindReply(chatId, d); return }
                 is cz.axiom.vega.mind.Mind.Act -> when (val ac = d.action) {
                     is cz.axiom.vega.mind.Mind.Action.SaveTable -> { saveTable(chatId, d, ac.table, ac.base); return }
                     is cz.axiom.vega.mind.Mind.Action.EconCalc -> {
                         when (ac.save) { cz.axiom.vega.mind.Mind.Save.FULL -> saveEcon(scope, ac.unit, chatId); cz.axiom.vega.mind.Mind.Save.PARTIAL -> kv.write(ek, ac.unit.json()); cz.axiom.vega.mind.Mind.Save.NONE -> {} }
                         mindReply(chatId, cz.axiom.vega.mind.Mind.Answer(ac.text, d.skill, d.source, d.why), ac.result?.let { econCard(ac.unit, it) }); return }
+                    is cz.axiom.vega.mind.Mind.Action.SelfUpdate -> { note { selftune.routed("jádro: ${d.skill} (${d.source.label})") }; rememberDecision(chatId, d.skill, d.source, d.why); selfUpdate0(chatId, ac.task, "uživatel"); return }
+                    cz.axiom.vega.mind.Mind.Action.SaveExtension -> { note { selftune.routed("jádro: ${d.skill} (${d.source.label})") }; rememberDecision(chatId, d.skill, d.source, d.why); saveExtension(chatId, ws ?: throw ToolError("Není otevřený žádný projekt.")); return }
                     is cz.axiom.vega.mind.Mind.Action.EconTable -> { econCsv(chatId, scope, ac.unit, ac.qtys, ws); note { selftune.routed("jádro: ${d.skill} (${d.source.label})") }; return }
                     is cz.axiom.vega.mind.Mind.Action.Remember -> { if (ac.slot == "tarif") kv.write(tk, ac.json); mindReply(chatId, cz.axiom.vega.mind.Mind.Answer(ac.text, d.skill, d.source, d.why)); return }
                 }
@@ -1811,14 +1813,6 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
     /** true = vyřízeno bez modelu. Parametry se drží v rozsahu projektu (jiný projekt má vlastní). */
     private fun decide(chat: String?, text: String, ws: Workspace?): Boolean {
         val scope = scopeOf(ws)
-        if (ws != null && Regex("(?iu)(ulož|uložit|publikuj)(?!\\p{L}).{0,30}(jako |z (toho |projektu )?)?rozšířen").containsMatchIn(text)) { saveExtension(chat, ws); return true }
-        // samoúprava: „vylepši se: …“, „uprav aplikaci, aby …“, „změň sebe – …“
-        // rozpoznání na textu bez diakritiky (stejně na JVM i v telefonu); zadání se vezme z původního textu (stejná délka)
-        // samoúprava jen s nastaveným GitHubem a jen když jde o VEGU („Uprav aplikaci Word…“, „Vylepši se v psaní e-mailů“ jsou běžné prosby)
-        if (vault.has("github")) Regex("(?s)^\\s*(vylepsi se|uprav (aplikaci|sebe|vegu)|zmen (aplikaci|sebe)|preprogramuj se|naprogramuj se)(?=\\s*($|[:,–-]|at |aby ))[\\s:,–-]*").find(cz.axiom.vega.base.Text.fold(text).lowercase())?.takeIf { cz.axiom.vega.base.Text.fold(text).length == text.length }?.let { m ->
-            val task = text.substring(m.range.last + 1).trim().ifBlank { throw ToolError("Napiš, co mám na sobě změnit – třeba „vylepši se: tlačítko Odeslat ať je větší“.") }
-            selfUpdate0(chat, task, "uživatel"); return true
-        }
         // důkazy: ≥ 2 texty a otázka na pravdivost, nebo další doklad k rozpracovanému hodnocení
         val ev = kv.read(evidenceKey(chat))?.let { runCatching { JSONArray(it) }.getOrNull() }
         val blocks = text.split(Regex("\\n-{3,}\\n")).drop(1).filter { it.isNotBlank() }

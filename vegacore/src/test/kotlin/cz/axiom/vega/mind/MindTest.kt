@@ -22,7 +22,7 @@ class MindTest {
         listOf("napiš mi e-mail šéfovi", "co je CV", "Operation Prato").forEach { assertEquals(Mind.Pass, Mind.decide(Mind.Turn(it, now)), it) }
     }
 
-    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("vysvětlení", "výpis", "export", "paměť", "navazující otázka", "telefon", "výtah", "kurz", "součin", "bod zvratu", "tarif", "rychlé výpočty", "malé řeči"), Mind.skills.map { it.name })
+    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("vysvětlení", "výpis", "export", "paměť", "navazující otázka", "samoúprava", "rozšíření", "telefon", "výtah", "kurz", "součin", "bod zvratu", "tarif", "rychlé výpočty", "malé řeči"), Mind.skills.map { it.name })
 
     /** K3: malé řeči jen bez modelu – s modelem „ahoj“ patří rozhovoru s modelem. */
     @Test fun smallTalkOnlyWithoutModel() {
@@ -143,5 +143,23 @@ class MindTest {
         // neúplné zadání: uloží se jen to, co je, a jádro řekne, co chybí
         val part = (Mind.decide(Mind.Turn("cena 250 Kč za kus, kolik musím prodat kusů?", now)) as? Mind.Act)?.action as? Mind.Action.EconCalc
         if (part != null) { assertEquals(Mind.Save.PARTIAL, part.save); assertTrue(part.text.startsWith("Chybí mi"), part.text) }
+    }
+
+    /** K3: samoúprava („vylepši se: …“) a uložení projektu jako rozšíření – jádro rozhodne, aplikace vykoná (dřív reflexy v Ops.decide, bez testu). */
+    @Test fun selfUpdateAndExtensionAreCoreDecisions() {
+        val ask = "vylepši se: tlačítko Odeslat ať je větší"
+        assertTrue((Mind.decide(Mind.Turn(ask, now)) as? Mind.Act)?.skill != "samoúprava", "bez nastaveného GitHubu se samoúprava nespouští")
+        val a = assertIs<Mind.Act>(Mind.decide(Mind.Turn(ask, now, canSelfUpdate = true)))
+        assertEquals("samoúprava", a.skill); assertEquals(Mind.Source.APLIKACE, a.source)
+        assertEquals("tlačítko Odeslat ať je větší", (a.action as Mind.Action.SelfUpdate).task)
+        assertEquals("ať je modré", ((Mind.decide(Mind.Turn("Uprav aplikaci, ať je modré", now, canSelfUpdate = true)) as Mind.Act).action as Mind.Action.SelfUpdate).task)
+        // běžné prosby nejsou samoúprava
+        for (q in listOf("Vylepši se v psaní e-mailů", "Uprav aplikaci Word, aby ukládala do PDF"))
+            assertTrue((Mind.decide(Mind.Turn(q, now, canSelfUpdate = true)) as? Mind.Act)?.skill != "samoúprava", q)
+        // holé „vylepši se“ = poradit, co napsat, nic se nespustí
+        assertIs<Mind.Answer>(Mind.decide(Mind.Turn("vylepši se", now, canSelfUpdate = true))).let { assertTrue(it.text.contains("co mám na sobě změnit"), it.text) }
+        // rozšíření jen v otevřeném projektu
+        assertIs<Mind.Action.SaveExtension>((Mind.decide(Mind.Turn("ulož to jako rozšíření", now, inProject = true)) as Mind.Act).action)
+        assertTrue((Mind.decide(Mind.Turn("ulož to jako rozšíření", now)) as? Mind.Act)?.skill != "rozšíření")
     }
 }

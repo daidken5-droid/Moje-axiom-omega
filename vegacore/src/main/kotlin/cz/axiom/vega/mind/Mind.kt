@@ -32,7 +32,9 @@ object Mind {
                     /** Uložená kalkulace zisku / bodu zvratu – navázat jen ve stejné konverzaci nebo čerstvě (30 min). */
                     val econ: Saved<cz.axiom.vega.core.Econ.Unit>? = null,
                     /** Obrat patří otevřenému projektu (kalkulace platí pro projekt, ne globálně). */
-                    val inProject: Boolean = false)
+                    val inProject: Boolean = false,
+                    /** Samoúpravy jsou nastavené (GitHub) – jen pak „vylepši se: …“ spustí úpravu aplikace. */
+                    val canSelfUpdate: Boolean = false)
     /** Stav uložený aplikací (kalkulace) a jak je starý – jádro samo rozhodne, zda na něj ještě navázat. */
     data class Saved<T>(val value: T, val ageMs: Long, val sameChat: Boolean = false)
     /** Jak aplikace uloží kalkulaci: NONE = nic, PARTIAL = jen údaje (bez zrcadla v paměti), FULL = údaje + konverzace + zrcadlo v Paměti. */
@@ -40,7 +42,7 @@ object Mind {
     class Attachment(val name: String, val text: () -> String?)
 
     /** Odkud odpověď pochází – uživatel i deník vidí, proč VEGA odpověděla zrovna takhle. */
-    enum class Source(val label: String) { VYPOCET("výpočet"), KALENDAR("kalendář"), NAHODA("náhoda"), RADA("rada – akce mimo VEGA"), MALE_RECI("malé řeči a otázky na VEGA"), VYTAH("výtah z textu"), PAMET("paměť – uložený údaj"), VYPIS("výpis z banky"), VYSVETLENI("vysvětlení předchozí odpovědi"), KURZ("kurz ČNB"), EXPORT("export tabulky do souboru"), KALKULACE("kalkulace uložená v této práci"), MODEL("jazykový model – volná odpověď") }
+    enum class Source(val label: String) { VYPOCET("výpočet"), KALENDAR("kalendář"), NAHODA("náhoda"), RADA("rada – akce mimo VEGA"), MALE_RECI("malé řeči a otázky na VEGA"), VYTAH("výtah z textu"), PAMET("paměť – uložený údaj"), VYPIS("výpis z banky"), VYSVETLENI("vysvětlení předchozí odpovědi"), KURZ("kurz ČNB"), EXPORT("export tabulky do souboru"), KALKULACE("kalkulace uložená v této práci"), MODEL("jazykový model – volná odpověď"), APLIKACE("úprava aplikace VEGA") }
 
     sealed interface Decision
     /** Odpověď bez modelu: [text] k zobrazení (i s poznámkou o původu), [skill] kdo odpověděl, [why] proč právě on. */
@@ -55,6 +57,10 @@ object Mind {
         /** Kalkulace zisku: ukázat [text] (a kartu z [result]), uložit [unit] podle [save]. */
         data class EconCalc(val unit: cz.axiom.vega.core.Econ.Unit, val result: cz.axiom.vega.core.Econ.UnitResult?, val text: String, val save: Save) : Action
         /** Tabulka zisku pro počty kusů [qtys] z uložené kalkulace (CSV, ověřené zpětným čtením). */
+        /** Samoúprava aplikace podle zadání [task] (GitHub větev → CI → podepsané APK). */
+        data class SelfUpdate(val task: String) : Action
+        /** Uložit otevřený projekt jako rozšíření. */
+        data object SaveExtension : Action
         data class EconTable(val unit: cz.axiom.vega.core.Econ.Unit, val qtys: List<Double>) : Action
     }
     /** Jádro nerozhodlo – pokračuje dosavadní cesta v Ops (do dokončení K3). */
@@ -203,6 +209,28 @@ object Mind {
         }
     }
 
+    /** „vylepši se: …“, „uprav aplikaci, aby …“, „změň sebe – …“ – jen se samoúpravami a jen když jde o VEGU („Uprav aplikaci Word…“ je běžná prosba). */
+    private val selfUpdate = object : Skill {
+        override val name = "samoúprava"
+        private val cmd = Regex("(?s)^\\s*(vylepsi se|uprav (aplikaci|sebe|vegu)|zmen (aplikaci|sebe)|preprogramuj se|naprogramuj se)(?=\\s*($|[:,–-]|at |aby ))[\\s:,–-]*")
+        override fun answer(t: Turn): Decision? {
+            if (!t.canSelfUpdate) return null
+            val f = cz.axiom.vega.base.Text.fold(t.text)
+            if (f.length != t.text.length) return null  // zadání se bere z původního textu na stejné pozici
+            val m = cmd.find(f.lowercase()) ?: return null
+            val task = t.text.substring(m.range.last + 1).trim()
+            if (task.isBlank()) return Answer("Napiš, co mám na sobě změnit – třeba „vylepši se: tlačítko Odeslat ať je větší“.", name, Source.APLIKACE, "pokyn k úpravě aplikace bez zadání")
+            return Act(Action.SelfUpdate(task), name, Source.APLIKACE, "pokyn k úpravě aplikace VEGA (samoúpravy jsou nastavené)")
+        }
+    }
+
+    /** „ulož to jako rozšíření“, „publikuj z projektu rozšíření“ – jen v otevřeném projektu. */
+    private val extension = object : Skill {
+        override val name = "rozšíření"
+        private val cmd = Regex("(?iu)(ulož|uložit|publikuj)(?!\\p{L}).{0,30}(jako |z (toho |projektu )?)?rozšířen")
+        override fun answer(t: Turn): Decision? = if (t.inProject && cmd.containsMatchIn(t.text)) Act(Action.SaveExtension, name, Source.APLIKACE, "pokyn uložit otevřený projekt jako rozšíření") else null
+    }
+
     /** Výtah bez modelu (TextDigest): příloha + „shrň“, „Shrň mi tohle: …“, „shrň to“ po vloženém textu, samotný vložený článek. */
     private val digest = object : Skill {
         override val name = "výtah"
@@ -243,8 +271,8 @@ object Mind {
         override fun answer(t: Turn) = if (!t.noModel) null else SmallTalk.answer(t.text, t.airgap)?.let { Answer(it, name, Source.MALE_RECI, "bez modelu: známá věta nebo otázka na VEGA") }
     }
 
-    /** Pořadí je jediné a popsané: vysvětlení (jen na „proč?“ po odpovědi jádra), výpis (jen s tabulkou z této konverzace), export výpisu (akce, vykoná aplikace), paměť (vlastní údaj má přednost), navazující otázka (jen s předchozí zprávou), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), kurz ČNB (jen se zdrojem kurzů, před kalkulačkou), součin, bod zvratu a tarif (před routerem), pak výpočty, nakonec malé řeči (jen bez modelu). */
-    val skills: List<Skill> = listOf(explain, statement, export, memory, followUp, phone, digest, rate, product, breakEven, tariff, quick, smallTalk)
+    /** Pořadí je jediné a popsané: vysvětlení (jen na „proč?“ po odpovědi jádra), výpis (jen s tabulkou z této konverzace), export výpisu (akce, vykoná aplikace), paměť (vlastní údaj má přednost), navazující otázka (jen s předchozí zprávou), samoúprava a rozšíření (akce, jen s GitHubem / v projektu), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), kurz ČNB (jen se zdrojem kurzů, před kalkulačkou), součin, bod zvratu a tarif (před routerem), pak výpočty, nakonec malé řeči (jen bez modelu). */
+    val skills: List<Skill> = listOf(explain, statement, export, memory, followUp, selfUpdate, extension, phone, digest, rate, product, breakEven, tariff, quick, smallTalk)
 
     /** [only] = jen vybrané dovednosti (před routerem běží jen „navazující otázka“, ať se nemění směrování ostatních zpráv). */
     fun decide(t: Turn, only: Set<String>? = null): Decision {
