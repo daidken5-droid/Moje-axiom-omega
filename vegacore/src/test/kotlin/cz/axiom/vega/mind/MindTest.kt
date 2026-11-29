@@ -22,7 +22,7 @@ class MindTest {
         listOf("napiš mi e-mail šéfovi", "co je CV", "Operation Prato").forEach { assertEquals(Mind.Pass, Mind.decide(Mind.Turn(it, now)), it) }
     }
 
-    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("vysvětlení", "výpis", "paměť", "navazující otázka", "telefon", "výtah", "rychlé výpočty", "malé řeči"), Mind.skills.map { it.name })
+    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("vysvětlení", "výpis", "paměť", "navazující otázka", "telefon", "výtah", "kurz", "rychlé výpočty", "malé řeči"), Mind.skills.map { it.name })
 
     /** K3: malé řeči jen bez modelu – s modelem „ahoj“ patří rozhovoru s modelem. */
     @Test fun smallTalkOnlyWithoutModel() {
@@ -61,4 +61,21 @@ class MindTest {
     /** K3 + K4: útraty jen nad výpisem z této konverzace – bez tabulky dovednost „výpis“ mlčí (nic se nedomýšlí). */
     @Test fun statementNeedsThisChatsTable() =
         assertEquals(Mind.Pass, Mind.decide(Mind.Turn("kolik jsem utratil za jídlo?", now), only = setOf("výpis")))
+
+    /** K3: kurz ČNB je dovednost jádra (dřív samostatný reflex currencyOnline v Ops); tabulka se stahuje líně, jen u převodu měn. */
+    @Test fun rateSkillUsesLazyTable() {
+        val tab = cz.axiom.vega.calc.CnbRates.parse("27.11.2026 #230\nzemě|měna|množství|kód|kurz\nEMU|euro|1|EUR|25,000\n")
+        var fetched = 0
+        val rates = { fetched++; tab }
+        val a = assertIs<Mind.Answer>(Mind.decide(Mind.Turn("100 eur na koruny", now, rates = rates)))
+        assertEquals("kurz", a.skill); assertEquals(Mind.Source.KURZ, a.source)
+        assertTrue(a.text.startsWith("100 EUR = 2"), a.text); assertTrue(a.text.contains("kurz ČNB k 27.11.2026"), a.text)
+        Mind.decide(Mind.Turn("2 + 2", now, rates = rates))
+        assertEquals(1, fetched, "u výpočtu, který není převod měn, se kurz nestahuje")
+        // Bez sítě: tabulka není → poctivě „kurz offline neznám“ s návodem
+        val off = assertIs<Mind.Answer>(Mind.decide(Mind.Turn("100 eur na koruny", now, airgap = true, rates = { null })))
+        assertTrue(off.text.startsWith("Kurz offline neznám"), off.text)
+        // bez zdroje kurzů (jiná cesta než rozhovor) dovednost mlčí a rozhoduje kalkulačka jako dřív
+        assertTrue((Mind.decide(Mind.Turn("100 eur na koruny", now)) as? Mind.Answer)?.skill != "kurz")
+    }
 }

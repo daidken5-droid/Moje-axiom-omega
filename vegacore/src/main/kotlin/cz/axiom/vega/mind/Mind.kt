@@ -24,11 +24,13 @@ object Mind {
                     /** Tabulka posledního výsledku TÉTO konverzace (zpracovaný výpis) – pro „kolik jsem utratil za jídlo?“. */
                     val table: cz.axiom.vega.core.Value.Table? = null,
                     /** Předchozí rozhodnutí jádra v TÉTO konverzaci (K5) – na „proč?“ ho VEGA vysvětlí. */
-                    val last: Answer? = null)
+                    val last: Answer? = null,
+                    /** Kurzovní lístek ČNB jako schopnost obratu (stahuje aplikace, líně – jen když jde o převod měn); null = bez zdroje kurzů. */
+                    val rates: (() -> cz.axiom.vega.calc.CnbRates.Table?)? = null)
     class Attachment(val name: String, val text: () -> String?)
 
     /** Odkud odpověď pochází – uživatel i deník vidí, proč VEGA odpověděla zrovna takhle. */
-    enum class Source(val label: String) { VYPOCET("výpočet"), KALENDAR("kalendář"), NAHODA("náhoda"), RADA("rada – akce mimo VEGA"), MALE_RECI("malé řeči a otázky na VEGA"), VYTAH("výtah z textu"), PAMET("paměť – uložený údaj"), VYPIS("výpis z banky"), VYSVETLENI("vysvětlení předchozí odpovědi") }
+    enum class Source(val label: String) { VYPOCET("výpočet"), KALENDAR("kalendář"), NAHODA("náhoda"), RADA("rada – akce mimo VEGA"), MALE_RECI("malé řeči a otázky na VEGA"), VYTAH("výtah z textu"), PAMET("paměť – uložený údaj"), VYPIS("výpis z banky"), VYSVETLENI("vysvětlení předchozí odpovědi"), KURZ("kurz ČNB") }
 
     sealed interface Decision
     /** Odpověď bez modelu: [text] k zobrazení (i s poznámkou o původu), [skill] kdo odpověděl, [why] proč právě on. */
@@ -114,14 +116,28 @@ object Mind {
         }
     }
 
+    /** „100 eur na koruny“, „kurz eura“ podle dnešního lístku ČNB (dřív reflex currencyOnline v Ops). Před výpočty: kalkulačka bez kurzu by řekla „kurz neznám“. */
+    private val rate = object : Skill {
+        override val name = "kurz"
+        override fun answer(t: Turn): Answer? {
+            val src = t.rates ?: return null
+            val q = cz.axiom.vega.calc.CnbRates.query(t.text) ?: return null
+            val tab = src() ?: return if (!t.airgap) null else Answer("Kurz offline neznám (režim Bez sítě). Napiš ho sám, třeba „${Quick.fmtPublic(q.value)} ${if (q.value == 1.0) q.from.lowercase() else q.word} po 25,2“, a spočítám to přesně.",
+                name, Source.KURZ, "převod měn v režimu Bez sítě – lístek ČNB nejde stáhnout")
+            val res = cz.axiom.vega.calc.CnbRates.convert(tab, q.value, q.from, q.to) ?: return null
+            return Answer("${Quick.fmtPublic(q.value)} ${q.from} = ${Quick.fmtPublic(res)} ${q.to}\n\n_(kurz ČNB k ${tab.date}; je to referenční fixing, v bance bývá o pár procent horší)_",
+                name, Source.KURZ, "převod měn podle lístku ČNB k ${tab.date}")
+        }
+    }
+
     /** Pozdravy, poděkování, otázky na VEGA, povely („/new“, „co umíš“) – jen bez modelu; s modelem je to jeho rozhovor. */
     private val smallTalk = object : Skill {
         override val name = "malé řeči"
         override fun answer(t: Turn) = if (!t.noModel) null else SmallTalk.answer(t.text, t.airgap)?.let { Answer(it, name, Source.MALE_RECI, "bez modelu: známá věta nebo otázka na VEGA") }
     }
 
-    /** Pořadí je jediné a popsané: vysvětlení (jen na „proč?“ po odpovědi jádra), výpis (jen s tabulkou z této konverzace), paměť (vlastní údaj má přednost), navazující otázka (jen s předchozí zprávou), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), pak výpočty, nakonec malé řeči (jen bez modelu). */
-    val skills: List<Skill> = listOf(explain, statement, memory, followUp, phone, digest, quick, smallTalk)
+    /** Pořadí je jediné a popsané: vysvětlení (jen na „proč?“ po odpovědi jádra), výpis (jen s tabulkou z této konverzace), paměť (vlastní údaj má přednost), navazující otázka (jen s předchozí zprávou), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), kurz ČNB (jen se zdrojem kurzů, před kalkulačkou), pak výpočty, nakonec malé řeči (jen bez modelu). */
+    val skills: List<Skill> = listOf(explain, statement, memory, followUp, phone, digest, rate, quick, smallTalk)
 
     /** [only] = jen vybrané dovednosti (před routerem běží jen „navazující otázka“, ať se nemění směrování ostatních zpráv). */
     fun decide(t: Turn, only: Set<String>? = null): Decision {

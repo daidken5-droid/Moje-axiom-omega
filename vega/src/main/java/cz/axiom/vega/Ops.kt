@@ -1206,15 +1206,6 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
     }
 
     /** „100 eur na koruny“, „kolik je 50 USD v Kč“, „200 euro na dolary“ → kurz ČNB. null = není to převod. */
-    private fun currencyOnline(text: String): String? {
-        val q = cz.axiom.vega.calc.CnbRates.query(text) ?: return null
-        val value = q.value; val from = q.from; val to = q.to
-        val tab = cnbTable() ?: return if (settings.airgap) "Kurz offline neznám (režim Bez sítě). Napiš ho sám, třeba „${cz.axiom.vega.calc.Quick.fmtPublic(value)} ${if (value == 1.0) q.from.lowercase() else q.word} po 25,2“, a spočítám to přesně." else null
-        val res = cz.axiom.vega.calc.CnbRates.convert(tab, value, from, to) ?: return null
-        val fmt = { v: Double -> cz.axiom.vega.calc.Quick.fmtPublic(v) }
-        return "${fmt(value)} $from = ${fmt(res)} $to\n\n_(kurz ČNB k ${tab.date}; je to referenční fixing, v bance bývá o pár procent horší)_"
-    }
-
     private val SYSTEM_TALK0 = """Jsi VEGA – osobní český parťák a kapesní sada nástrojů. Tykej, piš přirozeně a věcně.
 Začni výsledkem. Bez úvodních pochval, hraných emocí a automatických otázek na konci. Odděl cíl uživatele od jeho předpokladu:
 když chybný předpoklad mění výsledek, pojmenuj ho v první větě, ukaž rozhodující výpočet nebo důkaz a pokračuj opravenou variantou.
@@ -1239,10 +1230,8 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
         if (attPart?.second != null) { longTask0(chat, text, listOf(att!!), again = true); return } // again: zpráva uživatele už v chatu je
         // čistý výpočet / převod / datum: přesně a bez modelu (Quick vrací null, když si není jistý)
         if (att == null && text.length < 200) {
-            // nejdřív kurz ČNB: offline kalkulačka na převod měn bez kurzu odpoví „kurz neznám“ a ČNB by se nikdy nepoužilo
-            currencyOnline(text)?.let { reply(chat, it); return }
-            // kognitivní jádro (K2): jedno rozhodnutí místo dvou reflexů; deník ví, kdo odpověděl a z jakého zdroje (K5)
-            (cz.axiom.vega.mind.Mind.decide(cz.axiom.vega.mind.Mind.Turn(text)) as? cz.axiom.vega.mind.Mind.Answer)?.let { a ->
+            // kognitivní jádro (K2/K3): kurz ČNB, výpočty i rady z jednoho rozhodnutí; lístek ČNB se stáhne jen u převodu měn
+            (cz.axiom.vega.mind.Mind.decide(cz.axiom.vega.mind.Mind.Turn(text, airgap = settings.airgap, rates = { cnbTable() })) as? cz.axiom.vega.mind.Mind.Answer)?.let { a ->
                 mindReply(chat, a); return }
         }
         // bez modelu (air-gap / žádný klíč): deterministické jádro AVIORu (čas, výpočty, převody), jinak srozumitelně proč ne
