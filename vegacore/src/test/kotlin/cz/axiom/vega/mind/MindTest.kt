@@ -22,5 +22,19 @@ class MindTest {
         listOf("napiš mi e-mail šéfovi", "co je CV", "Operation Prato").forEach { assertEquals(Mind.Pass, Mind.decide(Mind.Turn(it, now)), it) }
     }
 
-    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("telefon", "rychlé výpočty"), Mind.skills.map { it.name })
+    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("navazující otázka", "telefon", "rychlé výpočty", "malé řeči"), Mind.skills.map { it.name })
+
+    /** K3: malé řeči jen bez modelu – s modelem „ahoj“ patří rozhovoru s modelem. */
+    @Test fun smallTalkOnlyWithoutModel() {
+        assertEquals(Mind.Pass, Mind.decide(Mind.Turn("ahoj", now, noModel = false)))
+        assertIs<Mind.Answer>(Mind.decide(Mind.Turn("ahoj", now, noModel = true, airgap = true))).let { assertEquals(Mind.Source.MALE_RECI, it.source) }
+    }
+
+    /** K3 + K4: navazující otázka z kontextu obratu; bez předchozí zprávy nic nedomýšlí; [only] omezí dovednosti. */
+    @Test fun followUpUsesTurnContext() {
+        val d = assertIs<Mind.Answer>(Mind.decide(Mind.Turn("a zítra?", now, prev = "kdo má dnes svátek?"), only = setOf("navazující otázka")))
+        assertEquals("navazující otázka", d.skill); assertTrue(d.text.contains("René") || d.text.contains("svátek"), d.text)
+        assertEquals(Mind.Pass, Mind.decide(Mind.Turn("a zítra?", now), only = setOf("navazující otázka")))
+        assertEquals(Mind.Pass, Mind.decide(Mind.Turn("kolik je 2 + 2", now), only = setOf("navazující otázka")))
+    }
 }

@@ -12,10 +12,14 @@ import cz.axiom.vega.calc.SmallTalk
  */
 object Mind {
     /** Obrat rozhovoru, jak ho vidí jádro (K4 ho rozšíří o předchozí otázku, poslední výsledek a přílohu). */
-    data class Turn(val text: String, val now: java.time.ZonedDateTime = java.time.ZonedDateTime.now())
+    data class Turn(val text: String, val now: java.time.ZonedDateTime = java.time.ZonedDateTime.now(),
+                    /** Není čím odpovědět modelem (Bez sítě / žádný klíč) – zapne dovednosti, které jinak nechávají řeč modelu. */
+                    val noModel: Boolean = false, val airgap: Boolean = false,
+                    /** Předchozí zpráva uživatele v této konverzaci (K4) – pro navazující otázky „a zítra?“, „a Pavel?“. */
+                    val prev: String? = null)
 
     /** Odkud odpověď pochází – uživatel i deník vidí, proč VEGA odpověděla zrovna takhle. */
-    enum class Source(val label: String) { VYPOCET("výpočet"), KALENDAR("kalendář"), NAHODA("náhoda"), RADA("rada – akce mimo VEGA") }
+    enum class Source(val label: String) { VYPOCET("výpočet"), KALENDAR("kalendář"), NAHODA("náhoda"), RADA("rada – akce mimo VEGA"), MALE_RECI("malé řeči a otázky na VEGA") }
 
     sealed interface Decision
     /** Odpověď bez modelu: [text] k zobrazení (i s poznámkou o původu), [skill] kdo odpověděl, [why] proč právě on. */
@@ -43,11 +47,30 @@ object Mind {
         }
     }
 
-    /** Pořadí je jediné a popsané: nejdřív rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), pak výpočty. */
-    val skills: List<Skill> = listOf(phone, quick)
+    /** „a zítra?“ / „a v květnu?“ / „a Pavel?“ po otázce na jmeniny či svátky – doplní ji na plný dotaz a spočítá. */
+    private val followUp = object : Skill {
+        override val name = "navazující otázka"
+        override fun answer(t: Turn): Answer? {
+            val prev = t.prev ?: return null
+            if (t.text.length > 30) return null
+            val full = cz.axiom.vega.calc.QuickDays.followUp(prev, t.text) ?: return null
+            val a = Quick.answer(full, t.now) ?: return null
+            return Answer(Quick.withNote(a), name, Source.KALENDAR, "krátká otázka navazuje na předchozí: „${full}“")
+        }
+    }
 
-    fun decide(t: Turn): Decision {
-        for (s in skills) runCatching { s.answer(t) }.getOrNull()?.let { return it } // pád dovednosti = další dovednost, ne pád obratu
+    /** Pozdravy, poděkování, otázky na VEGA, povely („/new“, „co umíš“) – jen bez modelu; s modelem je to jeho rozhovor. */
+    private val smallTalk = object : Skill {
+        override val name = "malé řeči"
+        override fun answer(t: Turn) = if (!t.noModel) null else SmallTalk.answer(t.text, t.airgap)?.let { Answer(it, name, Source.MALE_RECI, "bez modelu: známá věta nebo otázka na VEGA") }
+    }
+
+    /** Pořadí je jediné a popsané: navazující otázka (jen s předchozí zprávou), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), pak výpočty, nakonec malé řeči (jen bez modelu). */
+    val skills: List<Skill> = listOf(followUp, phone, quick, smallTalk)
+
+    /** [only] = jen vybrané dovednosti (před routerem běží jen „navazující otázka“, ať se nemění směrování ostatních zpráv). */
+    fun decide(t: Turn, only: Set<String>? = null): Decision {
+        for (s in skills) if (only == null || s.name in only) runCatching { s.answer(t) }.getOrNull()?.let { return it } // pád dovednosti = další dovednost, ne pád obratu
         return Pass
     }
 }

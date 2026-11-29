@@ -930,8 +930,8 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
         // „kde bydlím?“ / „jak se jmenuju?“ – z paměti, bez modelu i bez sítě (dřív „na tohle potřebuji model v cloudu“)
         if (msgAtt.isEmpty()) memory.recall(text, ws?.let { "project:${it.root.name}" })?.let { a -> reply(chatId, a); note { selftune.routed("paměť – vlastní údaj") }; return }
         // „a zítra?“ / „a Pavel?“ po otázce na jmeniny nebo svátky (R12) – navázat jako ChatGPT, bez modelu; před routerem (jinak „a Pavel“ = web)
-        if (msgAtt.isEmpty() && chatId != null && text.length <= 30) prevUserText(chatId)?.let { cz.axiom.vega.calc.QuickDays.followUp(it, text) }?.let { offline(it) }
-            ?.let { a -> reply(chatId, cz.axiom.vega.calc.Quick.withNote(a)); note { selftune.routed("navazující otázka – kalendář") }; return }
+        if (msgAtt.isEmpty() && chatId != null && text.length <= 30) (cz.axiom.vega.mind.Mind.decide(cz.axiom.vega.mind.Mind.Turn(text, prev = prevUserText(chatId)), only = setOf("navazující otázka")) as? cz.axiom.vega.mind.Mind.Answer)
+            ?.let { a -> reply(chatId, a.text); note { selftune.routed("jádro: ${a.skill} (${a.source.label})") }; return }
         if (decide(chatId, text, ws)) { note { selftune.routed("přímý výpočet/důkazy/export") }; return }
         val intent = Router.route(text, Router.Ctx(msgAtt.isNotEmpty(), lastAttachment()?.name, ws != null, lastRunIn(chatId) != null, procedures, msgAtt.size, learned = tuning.active()))
         note { selftune.routed(SelfTune.area(intent)) }
@@ -970,7 +970,7 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
         val intent = Router.route(text, Router.Ctx(false, null, false, false, null))
         if (intent is Router.Intent.Remember) { reply(null, "V dočasném chatu si nic neukládám – tohle zapomenu po zavření okna."); return@submit }
         val a = llmOrNull(null, listOf(ChatMessage(Role.SYSTEM, SYSTEM_TALK + "\nDOČASNÝ CHAT: nic z něj neukládej, neodkazuj na paměť.")) + history(null, tempTurns) + ChatMessage(Role.USER, text), consent = null)
-            ?: offline(text) ?: cz.axiom.vega.calc.SmallTalk.answer(text, settings.airgap) ?: "Bez připojeného cloudu ti v dočasném chatu odpovím jen na jednoduché věci (čas, výpočty). Klíč přidáš v Nastavení."
+            ?: (cz.axiom.vega.mind.Mind.decide(cz.axiom.vega.mind.Mind.Turn(text, noModel = true, airgap = settings.airgap)) as? cz.axiom.vega.mind.Mind.Answer)?.text ?: "Bez připojeného cloudu ti v dočasném chatu odpovím jen na jednoduché věci (čas, výpočty). Klíč přidáš v Nastavení."
         tempTurns += text to a; if (tempTurns.size > 20) tempTurns.removeAt(0)
         reply(null, a)
     }
@@ -1186,10 +1186,6 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
     private fun prevUserText(chat: String): String? = messages(chat).let { a -> (a.length() - 1 downTo 0).map { a.getJSONObject(it) }.filter { it.optString("role") == "user" }.drop(1).firstOrNull() }
         ?.let { m -> m.optString("full").ifBlank { m.optString("text") } }
 
-    /** Bez modelu: jednoduché věci (čas, výpočty, převody) z deterministického jádra AVIORu. */
-    private fun offline(text: String): String? = runCatching {
-        cz.axiom.vega.calc.Quick.answer(text)
-    }.getOrNull()
 
     /** Kurzovní lístek ČNB (stažený max. 1× denně, pak z cache). null = nejde o převod / nemám síť. */
     private fun cnbTable(): cz.axiom.vega.calc.CnbRates.Table? {
@@ -1259,9 +1255,12 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
                 body?.let { TD.summarize(it) }?.let { pick ->
                     reply(chat, TD.render(pick, null, pasted, settings.airgap)); return }
             }
-            val calc = offline(text); val off = calc ?: cz.axiom.vega.calc.SmallTalk.answer(text, settings.airgap)
-            // bez klíče rovnou tlačítko k průvodci (laik se nemusí vracet na úvod); ne v Bez sítě a ne u „Pouze vlastní modely“
-            val setup = if (calc != null) null else if (settings.airgap) JSONObject().put("type", "netOff").put("what", "airgap") else if (!settings.ownOnly) JSONObject().put("type", "setup") else null
+            // kognitivní jádro (K3): výpočty i malé řeči z jednoho rozhodnutí; deník ví, kdo odpověděl
+            val d = cz.axiom.vega.mind.Mind.decide(cz.axiom.vega.mind.Mind.Turn(text, noModel = true, airgap = settings.airgap)) as? cz.axiom.vega.mind.Mind.Answer
+            d?.let { a -> note { selftune.routed("jádro: ${a.skill} (${a.source.label})") } }
+            val off = d?.text
+            // bez klíče rovnou tlačítko k průvodci (laik se nemusí vracet na úvod); ne v Bez sítě a ne u „Pouze vlastní modely“ – u výpočtu ne
+            val setup = if (d != null && d.source != cz.axiom.vega.mind.Mind.Source.MALE_RECI) null else if (settings.airgap) JSONObject().put("type", "netOff").put("what", "airgap") else if (!settings.ownOnly) JSONObject().put("type", "setup") else null
             reply(chat, off ?: if (settings.airgap) cz.axiom.vega.core.AirgapText.msg("na tohle potřebuji model v cloudu", "Ruční nástroje (Nástroje) fungují bez sítě.") else NoEngine().message!!, setup)
             return
         }

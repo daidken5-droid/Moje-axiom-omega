@@ -37,7 +37,7 @@ otázka. `Ops` rozhodnutí jen vykoná a zobrazí.
 
 **Stav kroků:** K1 hotovo (`DecisionTableTest`, 28 vstupů × 14 kategorií). K2 začato: jádro `cz.axiom.vega.mind.Mind`
 (obrat → `Answer` s dovedností, zdrojem a důvodem / `Pass`; dovednosti „telefon“ a „rychlé výpočty“; pád dovednosti nezabije obrat),
-zapojeno v cestě rozhovoru; deník zapisuje „jádro: dovednost (zdroj)“. Rozhodovací místa v Ops 17 → 15. K4 začato: poslední výsledek
+zapojeno v cestě rozhovoru, v cestě bez modelu, v dočasném chatu a pro navazující otázky; deník zapisuje „jádro: dovednost (zdroj)“. K3: dovednosti navazující otázka → telefon → rychlé výpočty → malé řeči (jen bez modelu); rozhodovací místa v Ops 17 → 12, `Ops.offline()` odstraněno. K4 začato: poslední výsledek
 jen z této konverzace (`Ops.lastRunIn`).
 
 Model (cloud / vlastní server) zůstává jednou z možností rozhodnutí – jádro rozhoduje, kdy ho potřebuje a s jakým kontextem.
