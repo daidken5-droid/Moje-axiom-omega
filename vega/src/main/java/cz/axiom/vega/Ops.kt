@@ -928,10 +928,13 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
         lastTable?.let { tb -> Statement.spendQuery(tb, text, prevQ) }?.let { a -> reply(chatId, a); note { selftune.routed("útraty z výpisu") }; return }
         if (lastTable != null && lastTable.headers.any { cz.axiom.vega.base.Text.fold(it).lowercase().startsWith("castk") } && exportFollowUp(chatId, lastTable, text)) { note { selftune.routed("export výpisu") }; return }
         // „kde bydlím?“ / „jak se jmenuju?“ – z paměti, bez modelu i bez sítě (dřív „na tohle potřebuji model v cloudu“)
-        if (msgAtt.isEmpty()) memory.recall(text, ws?.let { "project:${it.root.name}" })?.let { a -> reply(chatId, a); note { selftune.routed("paměť – vlastní údaj") }; return }
-        // „a zítra?“ / „a Pavel?“ po otázce na jmeniny nebo svátky (R12) – navázat jako ChatGPT, bez modelu; před routerem (jinak „a Pavel“ = web)
-        if (msgAtt.isEmpty() && chatId != null && text.length <= 30) (cz.axiom.vega.mind.Mind.decide(cz.axiom.vega.mind.Mind.Turn(text, prev = prevUserText(chatId)), only = setOf("navazující otázka")) as? cz.axiom.vega.mind.Mind.Answer)
-            ?.let { a -> reply(chatId, a.text); note { selftune.routed("jádro: ${a.skill} (${a.source.label})") }; return }
+        // „kde bydlím?“ (paměť) a „a zítra?“ (navazující otázka) – kognitivní jádro před routerem, jen tyto dvě dovednosti (K3)
+        if (msgAtt.isEmpty()) {
+            val turn = cz.axiom.vega.mind.Mind.Turn(text, prev = if (chatId != null && text.length <= 30) prevUserText(chatId) else null,
+                recall = { q -> memory.recall(q, ws?.let { "project:${it.root.name}" }) })
+            (cz.axiom.vega.mind.Mind.decide(turn, only = setOf("paměť", "navazující otázka")) as? cz.axiom.vega.mind.Mind.Answer)
+                ?.let { a -> reply(chatId, a.text); note { selftune.routed("jádro: ${a.skill} (${a.source.label})") }; return }
+        }
         if (decide(chatId, text, ws)) { note { selftune.routed("přímý výpočet/důkazy/export") }; return }
         val intent = Router.route(text, Router.Ctx(msgAtt.isNotEmpty(), lastAttachment()?.name, ws != null, lastRunIn(chatId) != null, procedures, msgAtt.size, learned = tuning.active()))
         note { selftune.routed(SelfTune.area(intent)) }

@@ -18,11 +18,13 @@ object Mind {
                     /** Předchozí zpráva uživatele v této konverzaci (K4) – pro navazující otázky „a zítra?“, „a Pavel?“. */
                     val prev: String? = null,
                     /** Příloha zprávy: název a text čtený až při potřebě (PDF/OCR je drahé) – pro „shrň“ / „o čem to je?“. */
-                    val attachment: Attachment? = null)
+                    val attachment: Attachment? = null,
+                    /** Paměť uživatele jako schopnost obratu (instance žije v aplikaci): otázka → odpověď z uloženého údaje, nebo null. */
+                    val recall: ((String) -> String?)? = null)
     class Attachment(val name: String, val text: () -> String?)
 
     /** Odkud odpověď pochází – uživatel i deník vidí, proč VEGA odpověděla zrovna takhle. */
-    enum class Source(val label: String) { VYPOCET("výpočet"), KALENDAR("kalendář"), NAHODA("náhoda"), RADA("rada – akce mimo VEGA"), MALE_RECI("malé řeči a otázky na VEGA"), VYTAH("výtah z textu") }
+    enum class Source(val label: String) { VYPOCET("výpočet"), KALENDAR("kalendář"), NAHODA("náhoda"), RADA("rada – akce mimo VEGA"), MALE_RECI("malé řeči a otázky na VEGA"), VYTAH("výtah z textu"), PAMET("paměť – uložený údaj") }
 
     sealed interface Decision
     /** Odpověď bez modelu: [text] k zobrazení (i s poznámkou o původu), [skill] kdo odpověděl, [why] proč právě on. */
@@ -48,6 +50,12 @@ object Mind {
                 text.contains("náhodně v telefonu") -> Source.NAHODA; else -> Source.VYPOCET }
             return Answer(text, name, src, "přesná odpověď vlastním kódem, bez modelu")
         }
+    }
+
+    /** „kde bydlím?“, „jak se jmenuju?“ – z toho, co si uživatel nechal zapamatovat (bez modelu i bez sítě). */
+    private val memory = object : Skill {
+        override val name = "paměť"
+        override fun answer(t: Turn) = t.recall?.invoke(t.text)?.let { Answer(it, name, Source.PAMET, "otázka na údaj, který sis uložil") }
     }
 
     /** „a zítra?“ / „a v květnu?“ / „a Pavel?“ po otázce na jmeniny či svátky – doplní ji na plný dotaz a spočítá. */
@@ -88,8 +96,8 @@ object Mind {
         override fun answer(t: Turn) = if (!t.noModel) null else SmallTalk.answer(t.text, t.airgap)?.let { Answer(it, name, Source.MALE_RECI, "bez modelu: známá věta nebo otázka na VEGA") }
     }
 
-    /** Pořadí je jediné a popsané: navazující otázka (jen s předchozí zprávou), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), pak výpočty, nakonec malé řeči (jen bez modelu). */
-    val skills: List<Skill> = listOf(followUp, phone, digest, quick, smallTalk)
+    /** Pořadí je jediné a popsané: paměť (vlastní údaj má přednost), navazující otázka (jen s předchozí zprávou), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), pak výpočty, nakonec malé řeči (jen bez modelu). */
+    val skills: List<Skill> = listOf(memory, followUp, phone, digest, quick, smallTalk)
 
     /** [only] = jen vybrané dovednosti (před routerem běží jen „navazující otázka“, ať se nemění směrování ostatních zpráv). */
     fun decide(t: Turn, only: Set<String>? = null): Decision {

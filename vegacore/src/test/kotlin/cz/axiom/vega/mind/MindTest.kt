@@ -22,7 +22,7 @@ class MindTest {
         listOf("napiš mi e-mail šéfovi", "co je CV", "Operation Prato").forEach { assertEquals(Mind.Pass, Mind.decide(Mind.Turn(it, now)), it) }
     }
 
-    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("navazující otázka", "telefon", "výtah", "rychlé výpočty", "malé řeči"), Mind.skills.map { it.name })
+    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("paměť", "navazující otázka", "telefon", "výtah", "rychlé výpočty", "malé řeči"), Mind.skills.map { it.name })
 
     /** K3: malé řeči jen bez modelu – s modelem „ahoj“ patří rozhovoru s modelem. */
     @Test fun smallTalkOnlyWithoutModel() {
@@ -48,5 +48,13 @@ class MindTest {
         assertIs<Mind.Answer>(Mind.decide(Mind.Turn("shrň", now, noModel = true, attachment = att))).let { assertEquals(Mind.Source.VYTAH, it.source); assertTrue(it.text.contains("clanek.txt")) }
         assertIs<Mind.Answer>(Mind.decide(Mind.Turn("shrň to", now, noModel = true, prev = art))).let { assertTrue(it.why.contains("předchozí"), it.why) }
         assertEquals(Mind.Pass, Mind.decide(Mind.Turn("shrň to", now, noModel = false, prev = art)))   // s modelem shrnuje model
+    }
+
+    /** K3: paměť jako schopnost obratu – bez ní dovednost mlčí, s ní odpoví a označí zdroj. */
+    @Test fun memorySkill() {
+        val recall: (String) -> String? = { q -> if (q.contains("bydlím")) "Podle paměti: „Bydlím v Brně“." else null }
+        assertEquals(Mind.Pass, Mind.decide(Mind.Turn("kde bydlím?", now), only = setOf("paměť")))
+        assertIs<Mind.Answer>(Mind.decide(Mind.Turn("kde bydlím?", now, recall = recall))).let { assertEquals(Mind.Source.PAMET, it.source); assertTrue(it.text.contains("Brně")) }
+        assertIs<Mind.Answer>(Mind.decide(Mind.Turn("kolik je 2 + 2", now, recall = recall))).let { assertEquals(Mind.Source.VYPOCET, it.source) }
     }
 }
