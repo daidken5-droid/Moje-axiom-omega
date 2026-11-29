@@ -922,7 +922,7 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
         val ws = activeWorkspace()
         // deterministické cesty, které rozhodují dřív než model: výpočty, důkazy, export
         // „kolik jsem utratil za jídlo?“ / „ulož mi to do Excelu“ u právě zpracovaného výpisu v tomto chatu – z tabulky pohybů (ne ze souhrnu po měsících), bez modelu
-        val lastTable = if (msgAtt.isEmpty()) lastResultRun?.takeIf { resultInChat(chatId, it) }?.let { run(it) }?.results?.firstOrNull()?.value as? Value.Table else null
+        val lastTable = if (msgAtt.isEmpty()) lastRunIn(chatId)?.results?.firstOrNull()?.value as? Value.Table else null
         // předchozí otázka v tomto chatu (pro „a v říjnu?“, „a za benzín?“) – aktuální zpráva už je v historii jako poslední
         val prevQ = if (lastTable != null && chatId != null) prevUserText(chatId) else null
         lastTable?.let { tb -> Statement.spendQuery(tb, text, prevQ) }?.let { a -> reply(chatId, a); note { selftune.routed("útraty z výpisu") }; return }
@@ -933,7 +933,7 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
         if (msgAtt.isEmpty() && chatId != null && text.length <= 30) prevUserText(chatId)?.let { cz.axiom.vega.calc.QuickDays.followUp(it, text) }?.let { offline(it) }
             ?.let { a -> reply(chatId, cz.axiom.vega.calc.Quick.withNote(a)); note { selftune.routed("navazující otázka – kalendář") }; return }
         if (decide(chatId, text, ws)) { note { selftune.routed("přímý výpočet/důkazy/export") }; return }
-        val intent = Router.route(text, Router.Ctx(msgAtt.isNotEmpty(), lastAttachment()?.name, ws != null, lastResultRun?.let { resultInChat(chatId, it) } == true, procedures, msgAtt.size, learned = tuning.active()))
+        val intent = Router.route(text, Router.Ctx(msgAtt.isNotEmpty(), lastAttachment()?.name, ws != null, lastRunIn(chatId) != null, procedures, msgAtt.size, learned = tuning.active()))
         note { selftune.routed(SelfTune.area(intent)) }
         if (followUp != null) retune()
         when (intent) {
@@ -1008,7 +1008,7 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
             // hledat jen výraz, ne celý příkaz („najdi v mých souborech Netflix“ → „Netflix“)
             "index.search" -> Value.Text(text.replace(Regex("(?iu)^.*?(?<!\\p{L})(souborech|dokumentech|souborů|dokumentů)(?!\\p{L})\\s*[:,]?\\s*"), "").trim().trim('„', '“', '"').ifBlank { text })
             "text.diff" -> { val parts = text.split(Regex("\\n-{3,}\\n|\\n={3,}\\n")); if (parts.size >= 2) Value.Text(parts[0].substringAfter('\n', parts[0])) else throw ToolError("Pro porovnání vlož dva texty oddělené řádkem ---, nebo použij nástroj Rozdíl ručně.") }
-            else -> lastResultRun?.let { run(it)?.last }?.takeIf { tool.accepts(it) } ?: Value.Text(text)
+            else -> lastRunIn(chat)?.last?.takeIf { tool.accepts(it) } ?: Value.Text(text)
         }
         val params = if (intent.id == "text.diff" && input is Value.Text && lastAttachment() == null) mapOf("against" to text.split(Regex("\\n-{3,}\\n|\\n={3,}\\n"))[1]) else intent.params
         val r = Runner.start(tool.title, listOf(Step(intent.id, params)), input, toolCtx) { saveRun(kv, it) }
@@ -1270,6 +1270,8 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
     }
 
     /** Poslední výsledek patří k této konverzaci? (navazovat „to je divné“ / „ulož to“ na výsledek z JINÉ konverzace je chyba) */
+    /** Poslední výsledek TÉTO konverzace (K4, 29. 11.: dřív globální – „udělej z toho tlačítko“ v novém chatu vzalo výsledek jiného chatu). */
+    private fun lastRunIn(chat: String?): cz.axiom.vega.core.Run? = lastResultRun?.takeIf { resultInChat(chat, it) }?.let { run(it) }
     private fun resultInChat(chat: String?, runId: String): Boolean = chat == null || runCatching {
         val a = messages(chat); (0 until a.length()).any { i -> a.optJSONObject(i)?.optJSONObject("card")?.let { c -> c.optString("run") == runId || c.optString("ndefRun") == runId } == true }
     }.getOrDefault(false)
@@ -1289,7 +1291,7 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
     }
 
     private fun followUp(chat: String?, text: String) {
-        val r = lastResultRun?.let { run(it) } ?: run { reply(chat, "Nevím, na který výsledek navázat – otevři ho a zeptej se znovu."); return }
+        val r = lastRunIn(chat) ?: run { reply(chat, "Nevím, na který výsledek navázat – otevři ho a zeptej se znovu."); return }
         val v = r.last
         val notes = (v as? Value.Table)?.notes?.joinToString("\n").orEmpty()
         val prompt = "Uživatel u právě zobrazeného výsledku nástroje „${r.name}“ napsal: „$text“.\nNajdi KONKRÉTNÍ řádek / změnu, která je podezřelá, a navrhni jeden krok.\n\n" +
@@ -1694,7 +1696,7 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
      */
     private fun draftKey(chat: String?) = "draft/button/${chat ?: "temp"}.json"
     private fun makeButton(chat: String?) {
-        val r = lastResultRun?.let { run(it) }
+        val r = lastRunIn(chat)
         if (r == null || !r.done) { reply(chat, if (r == null) "Zatím nemám hotový výsledek, ze kterého bych tlačítko udělal. Nejdřív spolu něco dokončeme (např. zpracování výpisu)." else "Poslední práce neskončila úspěšně (${r.results.lastOrNull()?.error}) – tlačítko z ní nedělám. Opravme ji a pak to zkus znovu."); return }
         val inputKind = r.input.kind
         val draft = JSONObject().put("run", r.id).put("name", r.name.substringBefore(" v").ifBlank { "Můj postup" })
@@ -1766,7 +1768,7 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
 
     /** „částka je ve sloupci Pohyb“ → oprava parseru posledního výpisu podle NÁZVU sloupce a nové zpracování. */
     private fun fixColumn(chat: String?, intent: Router.Intent.FixColumn) {
-        val r = lastResultRun?.let { run(it) }?.takeIf { it.steps.any { s -> s.tool == "statement.process" } }
+        val r = lastRunIn(chat)?.takeIf { it.steps.any { s -> s.tool == "statement.process" } }
             ?: run { reply(chat, "Nevím, který výpis opravit – nejdřív ho zpracujme (přilož CSV)."); return }
         val text = r.input.asText()
         val si = r.steps.indexOfFirst { it.tool == "statement.process" }
