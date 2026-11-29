@@ -1,4 +1,18 @@
-# VEGA 1.8 – předávací přehled
+# VEGA 2.3 – předávací přehled
+
+> Aktuální stav (29. 11. 2026): `cz.axiom.vega` 2.3.0, poslední APK a SHA-256 v `docs/vega/PLAN-DEN.md` (uzávěrka dne).
+> Sekce níže jsou historie vydání od nejnovějšího; denní kola od 22. 11. jsou podrobně v `PLAN-DEN.md`.
+
+### Bez modelu a bez sítě (přesně, v telefonu) – stav 28. 11.
+- výpočty, procenta, DPH („přičti 21 % DPH k 5000“, i desetinná sazba), zlomky přesně („1/3 + 1/4 = 7/12“), „5²“, „½ z 300“;
+- datum a čas: dny do / od, den v týdnu, hodiny ± doba („17:30 mínus 2 h 45 min“), doba jízdy („120 km rychlostí 90 km/h“);
+- kalendář: státní a ostatní svátky (zákon 245/2000 Sb., Velikonoce výpočtem), jmeniny (tabulka 366 dní z cs.wikipedia) – dnes / zítra / datum,
+  „kdy má svátek Petr“, domácké tvary (Jirka, Míša), navazující „a zítra?“, „a Pavel?“;
+- převody jednotek, BMI (WHO), římská čísla, kostka / mince / náhodné číslo;
+- výtah z vloženého textu nebo přílohy („shrň“, „TL;DR“) – vybrané věty doslova, skryté znaky viditelně;
+- výpisy z banky, hledání v souborech, paměť, ranní přehled zpráv (RSS), Hardware (NFC, WiFi, BLE).
+Kód: `Quick`, `QuickDays`, `QuickMore`, `CzCalendar`, `NameDays`, `SmallTalk`, `TextDigest`. Nápověda „co umíš?“ bere příklady z `SmallTalk.QUICK_EXAMPLES`
+(test `CapabilityListTest` hlídá, že na každý opravdu odpoví).
 
 ## 2.3.0 (den „jako na Google Play“, 21. 11. 2026)
 - **CI:** běh #72 pro `52505a6` – testy, APK i AAB zeleně.
@@ -406,9 +420,11 @@ VEGA vychází z commitu `fb39386` (AVIOR Delta IV · 1020) ve větvi `claude/re
 ## Architektura
 
 ```
-:core       (AVIOR, beze změny) cloudové adaptéry, CostGuard, normalizace češtiny, WebGround, LongInput, Reflex, Extract
-:vegacore   (nové, čistý Kotlin)  nástroje · postupy · paměť · router · pracovní prostor · kód · výzva · NDEF
-:vega       (nové, Android)       UI (WebView), most, NFC, výběr souborů, OCR/PDF, lokální index, výstupy
+:vegacore   (čistý Kotlin)  nástroje · postupy · paměť · router · rešerše · rychlé odpovědi · cloudové adaptéry (llm/) · CostGuard · HTTP + SSRF (net/, web/) · výtah · NDEF
+:vega       (Android)       UI (WebView), most, NFC / HCE, výběr souborů, OCR/PDF, lokální index, výstupy
+
+VEGA na modul AVIORu `:core` nezávisí (žádné project(":core") v build.gradle.kts) – co z AVIORu převzala, má vlastní kopii ve vegacore.
+Hlídá to test `DocsRealityTest`.
 ```
 
 - **Jedna registrace nástroje** (`ToolDef`) obsahuje vstup, výsledný typ, dostupnost offline, oprávnění, chybové stavy a zrušitelnost.
@@ -422,12 +438,12 @@ VEGA vychází z commitu `fb39386` (AVIOR Delta IV · 1020) ve větvi `claude/re
 
 | Funkce AVIORu | Ve VEGA | Proč |
 |---|---|---|
-| Cloudové adaptéry (Groq, Cerebras, OpenRouter, DeepSeek, Claude SDK) a přepnutí při limitu | ano, z `:core` | Ověřené testy jádra AVIORu |
+| Cloudové adaptéry (OpenAI-kompatibilní, Anthropic, Gemini) a přepnutí při limitu | ano, vlastní ve vegacore (`Providers`, `ChainEngine`) | Přepsáno podle AVIORu, bez závislosti na `:core` |
 | CostGuard (povolení, rozpočet, odhad, záznam útraty) | ano; rozpočet v Kč, výchozí **0 Kč** a schválení konkrétního běhu po náhledu | Zadání |
-| Normalizace češtiny, holé téma (`Topic.bare`), dlouhý vstup (`LongInput`) | ano | Router a rešerše |
-| Webové podklady (`WebGround`, SSRF ochrana `Web`) | ano | Rešerše z názvu, čtení URL |
+| Normalizace češtiny (`Text.fold`, `Text.clean`), holé téma (`Topic.bare`), dlouhý vstup (po částech v `Ops`) | ano | Router a rešerše |
+| Webové podklady (`Research.collect`, SSRF ochrana `Web`, `Http`) | ano | Rešerše z názvu, čtení URL |
 | Čtení PDF (PdfBox) a OCR v telefonu (ML Kit) | ano (`FileText`) | Lokální index s OCR |
-| Deterministické odpovědi bez modelu (`Reflex`: čas, výpočty, převody) | ano | Rozhovor bez modelu a v air-gap režimu |
+| Deterministické odpovědi bez modelu (`Quick`, `QuickDays`, `QuickMore`, `SmallTalk`, `TextDigest`) | ano, výrazně rozšířené (viz začátek) | Rozhovor bez modelu a v air-gap režimu |
 | Lokální mozek llama.cpp | **ne** | Online aplikace. Ušetří stovky MB APK a GB RAM; ruční nástroje model nepotřebují. |
 | Offline Wikipedie a RAG index | **ne** (zatím) | Balíky mají jednotky GB. Lokální index pokrývá soubory uživatele. |
 | RANDY, E-ARL, Pavučina, Strážce faktů | **ne** | Řídí lokální mozek a znalostní bázi AVIORu, ve VEGA nemají co řídit |
