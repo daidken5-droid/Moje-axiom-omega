@@ -4,7 +4,8 @@ name: Build VEGA APK
 on:
   push:
     branches: ["**", "!vega/auto-**"] # samoúpravy VEGY: vega-auto.yml přes pull request (bez klíčů v jobu s jejich kódem)
-    paths: ["vega/**", "vegacore/**", "build.gradle.kts", "settings.gradle.kts", ".github/workflows/build-vega.yml"]
+    # docs/vega: DocsRealityTest hlídá dokumentaci proti kódu; tools/ui-tests: logika UI běží i v CI (29. 11.)
+    paths: ["vega/**", "vegacore/**", "docs/vega/**", "tools/ui-tests/**", "build.gradle.kts", "settings.gradle.kts", ".github/workflows/build-vega.yml"]
   workflow_dispatch:
 
 permissions:
@@ -64,6 +65,12 @@ jobs:
         run: ./gradlew :vegacore:test --rerun --no-daemon
         env:
           JAVA_TOOL_OPTIONS: -Duser.language=cs -Duser.country=CZ -Duser.timezone=Europe/Prague
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: UI logika bez prohlížeče (composer – obsluha obrazovek, paths – cesty „Nastavení › …“ z hlášek)
+        # dřív jen lokálně v každém kole; audit / robust / xss potřebují Chromium (Playwright) a zůstávají lokální
+        run: node tools/ui-tests/composer.cjs && node tools/ui-tests/paths.cjs
       - name: Výsledky testů
         if: always()
         uses: actions/upload-artifact@v4
