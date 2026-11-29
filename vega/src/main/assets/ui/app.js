@@ -42,7 +42,7 @@ function md(t) {
 }
 /** Text odpovědi bez markdown značek – pro kopírování a sdílení (do e-mailu nepatří „**“ ani „|---|“). */
 function plainText(t) {
-  return String(t || '').replace(/\n*_\(spočítáno přesně v telefonu, bez modelu\)_/g, '').replace(/```\w*\n?/g, '').replace(/^\|[ \t:|-]*-[ \t:|-]*\|[ \t]*(\n|$)/gm, '').replace(/^\|(.*)\|[ \t]*$/gm, (m, c) => c.split('|').map(x => x.trim()).join('\t'))
+  return String(t || '').replace(/\n*_\((?:spočítáno přesně|náhodně) v telefonu, bez modelu\)_/g, '').replace(/```\w*\n?/g, '').replace(/^\|[ \t:|-]*-[ \t:|-]*\|[ \t]*(\n|$)/gm, '').replace(/^\|(.*)\|[ \t]*$/gm, (m, c) => c.split('|').map(x => x.trim()).join('\t'))
     .replace(/^#{1,4} /gm, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/^([ \t]*)[*+-][ \t]+/gm, '$1• ').replace(/(^|[\s(])[*_]([^\s*_][^*_\n]*?)[*_](?=[\s.,;:!?)]|$)/g, '$1$2')
     .replace(/`([^`]+)`/g, '$1').replace(/\[([^\]\n]+)\]\((https?:[^)\s]+)\)/g, '$1 ($2)').replace(/\n{3,}/g, '\n\n').trim();
 }
@@ -141,7 +141,7 @@ function emptyState() {
   if (h.project) btns.unshift(`<button class="btnchip cont" data-act="say" data-v="Pokračuj tam, kde jsme skončili">↺ Pokračovat: ${esc(h.project.name)}</button>`);
   const noModel = !h.engine && !h.own;
   // laikovi napoví, co může napsat (jen na prázdné hlavní obrazovce, ne v projektu); klepnutím se příklad odešle
-  const prompts = noModel || h.airgap ? ['Hypotéka 3 mil. na 30 let, 5 %', 'Kolik je 15 procent z 2400?'] : [
+  const prompts = noModel || h.airgap ? ['Hypotéka 3 mil. na 30 let, 5 %', 'Kolik je 15 procent z 2400?', 'Kdo má dnes svátek?'] : [  // neděle 29. 11.: 3. místo bylo prázdné; jmeniny jdou bez modelu (D12)
     'Napiš omluvný e-mail do práce', 'Hypotéka 3 mil. na 30 let, 5 %', 'Vysvětli mi, co je inflace', '100 eur na koruny'
   ];  // kolo C4: nejsilnější věc bez nastavení (přesný výpočet hypotéky) hned na očích
   // úvod nejvýš 6 akcí celkem (feature freeze 22. 11.): průvodce/stav + 2 úkoly, zbytek tlačítka nebo příklady

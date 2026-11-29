@@ -428,3 +428,5 @@ SHA-256 `84568bbe6d0fcf5134bcc64b923ecfc1705fa93c2cb260dc2c8c3fba0d61fb18` (CI #
 Telefon: NEOVĚŘENO – vše z dneška běží jen v testech (Robolectric + Chromium). Hlavně ověřit: zda klávesnice telefonu posílá
 pevnou mezeru / pomlčku (R7, R8), „kdo má dnes svátek“ a „a zítra?“ v Bez sítě, výtah z vloženého článku a z přiložené DOCX.
 Návrh na zítra (neděle): docs vs. realita – uživatelská nápověda neuvádí dnešní offline dovednosti; PHONE-CHECKLIST doplnit o body výše.
+
+## Den 29. 11. 2026 (neděle) – oblasti: dopoledne dokumentace vs. skutečnost (hinty, cesty v UI, texty); odpoledne týdenní souhrn a PHONE-CHECKLIST (co lze připravit pro telefon)
