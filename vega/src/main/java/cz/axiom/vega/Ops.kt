@@ -120,10 +120,14 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
 
     // ------------------------------------------------------------------ samoúpravy (vrstva C)
     val selfUpdates = cz.axiom.vega.selfupdate.SelfUpdateStore(kv)
+    /** Přenos pro GitHub (testovací šev; v aplikaci skutečné HTTP). */
+    @Volatile var ghTransport: cz.axiom.vega.selfupdate.GitHub.Transport = cz.axiom.vega.selfupdate.GitHub.Transport.HTTP
+    /** Jediný vstup ke GitHubu – Bez sítě se nekontaktuje odnikud (neděle 29. 11.: dřív hlídal jen každý volající zvlášť a „Zahodit“ ne). */
     private fun gh(): cz.axiom.vega.selfupdate.GitHub {
+        if (settings.airgap) throw ToolError(cz.axiom.vega.core.AirgapText.msg("na GitHub nesahám"))
         val t = vault.read("github") ?: throw ToolError("Chybí GitHub token – vlož ho v Nastavení → Pro pokročilé → Vylepšení → Úpravy aplikace.")
         val (o, r) = settings.ghRepo.split('/').takeIf { it.size == 2 } ?: throw ToolError("Repozitář zadej jako vlastník/název.")
-        return cz.axiom.vega.selfupdate.GitHub(o, r, t)
+        return cz.axiom.vega.selfupdate.GitHub(o, r, t, ghTransport)
     }
     fun selfUpdateStart(chat: String?, task: String, origin: String = "uživatel") {
         // feature freeze 22. 11.: samoúpravy výchozí VYPNUTO (Nastavení › Pro pokročilé)
