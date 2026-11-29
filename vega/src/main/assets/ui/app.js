@@ -725,8 +725,7 @@ function modelSheet() {
     ${s.ownUrl || s.ownOnly ? `<label class="switch"><span><b>Pouze vlastní modely</b><small>${s.ownUrl ? esc(s.ownUrl) : 'server zatím není nastavený – vypni to'}</small></span><input type="checkbox" data-set="ownOnly" ${s.ownOnly ? 'checked' : ''}></label>` : ''}
     <label class="switch"><span><b>Veřejný web</b><small>rešerše, zdroje, odkazy</small></span><input type="checkbox" data-set="webAllowed" ${s.webAllowed !== false ? 'checked' : ''}></label>
     <label class="switch"><span><b>Bez sítě</b><small>nic neodejde z telefonu</small></span><input type="checkbox" data-set="airgap" ${s.airgap ? 'checked' : ''}></label>
-    <div class="list" style="margin-top:12px"><button class="row" data-act="settings"><span class="grow"><b>Vlastní server a klíče…</b><small>adresa, model, Gemini zdarma, kredit Pro</small></span><span class="end">›</span></button>
-    <button class="row" data-act="temp"><span class="grow"><b>Dočasný chat</b><small>nic se neukládá</small></span></button></div>`);
+    <div class="list" style="margin-top:12px"><button class="row" data-act="settings"><span class="grow"><b>Vlastní server a klíče…</b><small>adresa, model, Gemini zdarma, kredit Pro</small></span><span class="end">›</span></button></div>`);  // P6 (29. 11.): Dočasný chat jen v menu vedle Nové konverzace, ne ve výběru modelu
 }
 /** Průvodce pro laika: klíč Gemini zdarma ve 3 krocích, bez celého Nastavení. */
 function freeSetup() {
