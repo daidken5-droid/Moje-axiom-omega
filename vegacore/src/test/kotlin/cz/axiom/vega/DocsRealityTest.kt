@@ -53,4 +53,12 @@ class DocsRealityTest {
         }
         assertTrue(missing.isEmpty(), "checklist čeká texty, které aplikace neukazuje: $missing")
     }
+
+    /** AUTONOMIE.md (neděle 29. 11.): čísla v popisu signálů musí sedět s kódem (dřív „do 60 s“, kód 90 s). */
+    @Test fun autonomyNumbersMatchCode() {
+        val doc = File(root, "docs/vega/AUTONOMIE.md").readText()
+        val s = cz.axiom.vega.core.SelfTune.REPHRASE_WINDOW_MS / 1000
+        assertTrue(doc.contains("přeformulovaný dotaz do $s s"), "AUTONOMIE.md má mít „přeformulovaný dotaz do $s s“")
+        assertTrue(!doc.contains("posledních 3 souborech"), "postup se po změně na 3 souborech znovu nespouští – v kódu to není")
+    }
 }

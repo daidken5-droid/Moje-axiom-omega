@@ -87,10 +87,12 @@ class SelfTune(private val kv: Kv, private val version: String = "", private val
         }
         private val correction = Regex("^(ne[,!.]|ne,? ?ne|nene|to ne|tohle ne|spatne|to je spatne|to neni|myslel jsem|myslela jsem|chtel jsem|chtela jsem|nemyslel|ja jsem chtel|ty jsi|nepochopil|nerozumis|to jsem nechtel|neni to|neodpovedel)")
 
+        /** Přeformulovaný dotaz se počítá jako signál slabiny do tolika ms po odpovědi (AUTONOMIE.md to cituje – hlídá DocsRealityTest). */
+        const val REPHRASE_WINDOW_MS = 90_000L
         fun followUpKind(prev: String, cur: String, gapMs: Long): Kind? {
             val c = Text.fold(cur).lowercase().trim()
             if (correction.containsMatchIn(c)) return Kind.CORRECTION
-            if (gapMs in 0..90_000) {
+            if (gapMs in 0..REPHRASE_WINDOW_MS) {
                 val a = Text.words(prev).map { it.lowercase() }.toSet(); val b = Text.words(cur).map { it.lowercase() }.toSet()
                 if (a.size >= 2 && b.size >= 2 && a != b) { val j = (a intersect b).size.toDouble() / (a union b).size; if (j >= 0.4) return Kind.REPHRASE }
             }

@@ -17,10 +17,10 @@ VEGA si do lokálního deníku `selftune/journal` zapisuje signály slabin. Nika
 - **Opravy od uživatele:**
   - „ne, myslel jsem…“;
   - oprava sloupce nebo parametru;
-  - přeformulovaný dotaz do 60 s po odpovědi;
+  - přeformulovaný dotaz do 90 s po odpovědi;
   - Stop během odpovědi.
 - **Špatný záměr:** zpráva přišla do rozhovoru, ale následující věta uživatele ukazuje, že chtěl nástroj (nebo naopak).
-- **Pomalé kroky:** p95 doby nástroje nad limitem.
+- **Pomalé kroky:** úloha delší než 45 s (zapíše se oblast a doba).
 
 Každý signál obsahuje kontext (bez obsahu souborů a klíčů), čas a verzi.
 
@@ -29,7 +29,7 @@ Každý signál obsahuje kontext (bez obsahu souborů a klíčů), čas a verzi.
 | Co | Příklad | Ověření před aktivací |
 |---|---|---|
 | příklady pro router záměrů | „sleva se počítá špatně, oprav to“ → oprava kódu | celá sada RouterHeldOut + regresní testy v telefonu musí projít |
-| úprava uloženého postupu | nový sloupec ve výpisu | postup se pustí na posledních 3 souborech, na kterých byl ověřen |
+| úprava uloženého postupu | nový sloupec ve výpisu | tlačítko jde uložit až po ověření na 2 různých souborech; každá změna je nová verze, předchozí jde vrátit |
 | práh a okno ověřovače | práh 0,91 → 0,93 | jen v povoleném rozsahu; validační sada v balíčku |
 | texty a pokyny pro model | jak odpovídat u tarifu | A/B na uložených anonymních dotazech (jen když to uživatel povolí) |
 
