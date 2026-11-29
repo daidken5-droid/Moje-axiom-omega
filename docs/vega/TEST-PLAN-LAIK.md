@@ -15,7 +15,7 @@ Statusy: ✅ ověřeno (test/Chromium) · 📱 jen na telefonu · ⚠ nalezena c
 5. „Napiš omluvný e-mail šéfovi“, „co je inflace“, „kolik je 15 % z 2400“. → Odpověď/výpočet, ne nástroj/projekt. ✅
 6. „Přepiš to formálněji“, „Pomoz mi s výpisem“. → Rozhovor, ne rešerše. ✅
 7. „100 eur na koruny“. → Kurz ČNB (online) / nabídka ručního kurzu (offline). ✅
-8. Dlouhé čekání > 20 s. → „Pořád čekám… ■ zastavit“. ✅
+8. Dlouhé čekání > 20 s. → „Pořád čekám na odpověď modelu…“ a tlačítko Zastavit. ✅
 9. Výpadek sítě uprostřed odpovědi. → Rozepsané uložené, „Pokračovat“. 📱
 
 ## C. Soubory
@@ -27,11 +27,11 @@ Statusy: ✅ ověřeno (test/Chromium) · 📱 jen na telefonu · ⚠ nalezena c
 ## D. Hardware (nové)
 14. Vytvořím kartu „Vrtačka, INV-00123“, zaškrtnu 1 pole ke sdílení, aktivuji. → Hláška „aktivní, sdílí se jen…“. ✅ (jádro)
 15. Druhý telefon: Přečíst kartu. → Zobrazí přesně aktivní kartu; po deaktivaci už ne. 📱 (protokol ✅)
-16. Zápis na štítek: malá kapacita. → „Nevejde se“, bez poškození. 📱 (logika ✅)
-17. NFC inspektor na náhodném štítku. → Typ karty, UID, NDEF; u chráněných „nezasahuji“. ✅ / 📱
+16. Zápis na štítek: malá kapacita. → „Na štítek se to nevejde“ (potřeba / kapacita v B), bez poškození. 📱 (logika ✅)
+17. NFC inspektor na náhodném štítku. → Typ karty, UID, NDEF; u chráněných „VEGA sem nezasahuje“. ✅ / 📱
 18. WiFi: moje připojení, sítě v okolí, QR, kontrola hesla. → QR se nikam neuloží, slabé heslo označeno. ✅
-19. Bluetooth: hledat zařízení. → Seznam + RSSI, nebo „zapni Bluetooth“. 📱 (logika ✅)
-20. Root: Ověřit root na nerootnutém telefonu. → „Root zamítnut/nedostupný“, appka běží dál. 📱
+19. Bluetooth: hledat zařízení. → Seznam + RSSI, nebo „Bluetooth je vypnuté – zapni ho a zkus to znovu“. 📱 (logika ✅)
+20. Root: Ověřit root na nerootnutém telefonu. → „Root zamítnut nebo nedostupný“, appka běží dál. 📱
 
 ## E. Navigace a správa
 21. Tlačítko Domů z projektu/nastavení. → Úvodní obrazovka. ✅
@@ -80,7 +80,7 @@ Z přiloženého auditu (AUDIT-VEGA.md) přeneseny bezpečné a konkrétní opra
 34. Rozepíšu zprávu v chatu A, přepnu do chatu B a zpět. → Text i přílohy zůstanou v A, B je prázdný. ✅ (UI test)
 35. Úvodní obrazovka: „Zeptat se / Pracovat se souborem / Najít v dokumentech“. → Pole se zaměří / výběr souboru / předvyplněné hledání. ✅ (Chromium)
 36. Bez sítě + mikrofon. → Bez místního rozpoznávání hláška „napiš text“, nic se nespustí. 📱
-37. Rešerše s ověřovačem. → Štítek „doloženo / částečně / nedoloženo“, nepodložené věty vynechány, rozpor vidět. ✅ (jádro) / 📱
+37. Rešerše s ověřovačem. → U citací štítky „podporuje“ / „odporuje“ / „nedostačuje“ / „bez citace“, souhrn s počty („tvrzení přímo doloženo“), nepodložené věty vynechány, rozpor vidět. ✅ (jádro) / 📱
 38. Rešerše bez ověřovače. → Štítek „neověřený koncept“, odpověď normálně čitelná. ✅ (Chromium)
 39. „Sítě v okolí“ poprvé. → Vysvětlení „Proč WiFi potřebuje polohu“ před systémovým dialogem. ✅ (kód) / 📱
 40. Samoúprava: hotové sestavení. → Nabídne „Projít změny a nainstalovat“, instalaci potvrdí uživatel v systému. ✅ (kód) / 📱

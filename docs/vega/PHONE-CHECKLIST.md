@@ -14,17 +14,17 @@ Zařízení: ____________________ · Android: ______ · APK (commit / SHA-256): 
 | 10 | Přiložím PDF / fotku účtenky / DOCX + „shrň“. | Text se skutečně přečte (u fotky OCR), žádné binární smetí. | |
 | 15 | Druhý telefon: přečíst virtuální kartu (Nastavení › Pro pokročilé › Hardware). | Zobrazí přesně aktivní kartu; po deaktivaci už ne. | |
 | 15b | Velká karta (hodně vyplněných polí, přes 256 B) + druhý telefon se starší i novou VEGA (27. 11.: čtení po částech). | Přečte se celá, všechna pole; stará čtečka i stará karta fungují dál. NEOVĚŘENO | |
-| 16 | Zápis na NFC štítek s malou kapacitou. | Hláška „nevejde se“, štítek nepoškozený. | |
+| 16 | Zápis na NFC štítek s malou kapacitou. | Hláška „Na štítek se to nevejde“ (s potřebnou a skutečnou kapacitou v B), štítek nepoškozený. | |
 | 16b | (27. 11.) Vygenerovat WiFi heslo v Hardware › WiFi QR. | 6 slov + symbol + číslo, kontrola hesla „silné“, QR se načte druhým telefonem. NEOVĚŘENO | |
 | 16c | (27. 11.) Štítek s adresou obsahující skrytý znak (zapsat z PC, např. `https://evil.cz/` + U+202E + `zc.knab`). | Adresa se ukáže se ⟦U+202E⟧ a varováním, nenabídne se k otevření. Běžná adresa se otevřít dá. NEOVĚŘENO | |
 | 16d | (27. 11.) BLE sken u zařízení se svislítkem nebo dlouhým názvem; WiFi sken u sítě se svislítkem v názvu. | Tabulka drží 3 / 5 sloupců, název zkrácený, nic se nerozpadne. NEOVĚŘENO | |
 | 16e | (noc 27./28. 11.) V chatu napsat „Zapiš na štítek Klíče od garáže“ a přiložit vlastní štítek. | Zobrazí se čekání na štítek, zapíše se text, zpětné čtení ✓; adresa „https://…“ se zapíše jako odkaz. NEOVĚŘENO | |
-| 17 | NFC inspektor na náhodném štítku („+“ › Pokročilé). | Typ karty, UID, NDEF; u chráněných „nezasahuji“. | |
-| 19 | Bluetooth: hledat zařízení (Pro pokročilé › Hardware). | Seznam se signálem (RSSI), nebo výzva „zapni Bluetooth“. | |
-| 20 | Root: „Ověřit root“ na nerootnutém telefonu. | „Root zamítnut / nedostupný“, aplikace běží dál. | |
+| 17 | NFC inspektor na náhodném štítku („+“ › Pokročilé). | Typ karty, UID, NDEF; u chráněných (platební karta, občanka, DESFire) „VEGA sem nezasahuje“. | |
+| 19 | Bluetooth: hledat zařízení (Pro pokročilé › Hardware). | Seznam se signálem (RSSI), nebo „Bluetooth je vypnuté – zapni ho a zkus to znovu“. | |
+| 20 | Root: „Ověřit root“ na nerootnutém telefonu. | „Root zamítnut nebo nedostupný“, aplikace běží dál. | |
 | 24 | Velké systémové písmo, Android 15 (lišty, klávesnice). | Nic se neořízne, pole pro psaní není zakryté. | |
 | 36 | Bez sítě + mikrofon. | Bez místního rozpoznávání hláška „napiš text“, nic se nespustí. | |
-| 37 | Rešerše s ověřovačem citací. | Štítek „doloženo / částečně / nedoloženo“, nepodložené věty vynechány, rozpor vidět. | |
+| 37 | Rešerše s ověřovačem citací. | U každé citace štítek „podporuje“ / „odporuje“ / „nedostačuje“ / „bez citace“, nahoře souhrn s počty („tvrzení přímo doloženo“); nepodložené věty vynechány, rozpor vidět. | |
 | 39 | „WiFi audit“ poprvé (Pro pokročilé). | Vysvětlení „Proč WiFi potřebuje polohu“ před systémovým dialogem. | |
 | 40 | Samoúprava: hotové sestavení (nejdřív zapnout přepínač „Samoúpravy aplikace“ v Pro pokročilé – výchozí je vypnuto). | Nabídne „Projít změny a nainstalovat“, instalaci potvrdí uživatel v systému. | |
 | 1a | Výchozí stav po čisté instalaci: samoúpravy vypnuté, v „+“ ani v menu není Hardware / WiFi / Projekty, úvod nejvýš 6 akcí. | Odpovídá popisu. | |

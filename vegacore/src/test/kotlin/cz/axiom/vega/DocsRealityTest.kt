@@ -41,4 +41,16 @@ class DocsRealityTest {
         if (!build.contains("project(\":core\")")) assertTrue(!Regex("(?m)^:core\\s").containsMatchIn(readme) && !readme.contains("z `:core`"),
             "README tvrdí, že VEGA používá AVIOR :core, ale vega ani vegacore na :core nezávisí")
     }
+
+    /** Ve sloupci „Očekávání“ checklistu pro telefon: text v uvozovkách = co má tester na displeji uvidět → musí ho aplikace opravdu ukázat. */
+    @Test fun phoneChecklistExpectsRealTexts() {
+        val ui = listOf("vega/src/main", "vegacore/src/main").flatMap { File(root, it).walkTopDown().filter { f -> f.extension in setOf("kt", "js", "html") }.toList() }
+            .joinToString("\n") { it.readText() }.lowercase()
+        val missing = File(root, "docs/vega/PHONE-CHECKLIST.md").readLines().filter { it.startsWith("| ") && it.count { c -> c == '|' } >= 4 }.flatMap { row ->
+            val expect = row.split('|').getOrNull(3).orEmpty()
+            Regex("„([^“]{3,60})“").findAll(expect).map { it.groupValues[1] }.filter { q -> q.lowercase() !in ui }
+                .map { "řádek ${row.split('|')[1].trim()}: „$it“" }.toList()
+        }
+        assertTrue(missing.isEmpty(), "checklist čeká texty, které aplikace neukazuje: $missing")
+    }
 }
