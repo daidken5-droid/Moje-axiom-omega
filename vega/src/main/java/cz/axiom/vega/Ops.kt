@@ -1241,22 +1241,11 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
         }
         // bez modelu (air-gap / žádný klíč): deterministické jádro AVIORu (čas, výpočty, převody), jinak srozumitelně proč ne
         if (offlineOnly()) {
-            // „Shrň mi tohle: …“ bez modelu: výtah klíčových vět doslovně (dřív jen „potřebuji model v cloudu“)
-            // i „Shrň mi tohle“ + text na dalším řádku, „shrň to“ po vloženém článku a samotný vložený článek (jak píše uživatel ChatGPT)
-            run {
-                val TD = cz.axiom.vega.core.TextDigest
-                // příloha + „shrň“ / „o čem to je?“: text souboru přečte telefon sám (TXT, DOCX, PDF i OCR) – výtah z něj
-                if (att != null) { if (TD.followUp(text)) runCatching { attText(att) }.getOrNull()?.let { TD.summarize(it) }?.let { pick ->
-                    reply(chat, TD.render(pick, att.name, pasted = false, airgap = settings.airgap)); return }
-                    return@run }
-                val prevUser = if (TD.followUp(text) && chat != null) prevUserText(chat) else null
-                val pasted = TD.isPastedText(text)
-                val body = TD.request(text) ?: prevUser?.takeIf { it.length >= 150 } ?: text.takeIf { pasted }
-                body?.let { TD.summarize(it) }?.let { pick ->
-                    reply(chat, TD.render(pick, null, pasted, settings.airgap)); return }
-            }
-            // kognitivní jádro (K3): výpočty i malé řeči z jednoho rozhodnutí; deník ví, kdo odpověděl
-            val d = cz.axiom.vega.mind.Mind.decide(cz.axiom.vega.mind.Mind.Turn(text, noModel = true, airgap = settings.airgap)) as? cz.axiom.vega.mind.Mind.Answer
+            // kognitivní jádro (K3): výtah, výpočty i malé řeči z jednoho rozhodnutí; deník ví, kdo odpověděl
+            // + výtah (příloha / „Shrň mi tohle“ / „shrň to“ / vložený článek) – text přílohy se čte až když ho jádro potřebuje
+            val turn = cz.axiom.vega.mind.Mind.Turn(text, noModel = true, airgap = settings.airgap, prev = chat?.let { prevUserText(it) },
+                attachment = att?.let { a -> cz.axiom.vega.mind.Mind.Attachment(a.name) { runCatching { attText(a) }.getOrNull() } })
+            val d = cz.axiom.vega.mind.Mind.decide(turn) as? cz.axiom.vega.mind.Mind.Answer
             d?.let { a -> note { selftune.routed("jádro: ${a.skill} (${a.source.label})") } }
             val off = d?.text
             // bez klíče rovnou tlačítko k průvodci (laik se nemusí vracet na úvod); ne v Bez sítě a ne u „Pouze vlastní modely“ – u výpočtu ne

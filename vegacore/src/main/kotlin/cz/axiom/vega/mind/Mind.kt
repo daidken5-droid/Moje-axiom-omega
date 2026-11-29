@@ -16,10 +16,13 @@ object Mind {
                     /** Není čím odpovědět modelem (Bez sítě / žádný klíč) – zapne dovednosti, které jinak nechávají řeč modelu. */
                     val noModel: Boolean = false, val airgap: Boolean = false,
                     /** Předchozí zpráva uživatele v této konverzaci (K4) – pro navazující otázky „a zítra?“, „a Pavel?“. */
-                    val prev: String? = null)
+                    val prev: String? = null,
+                    /** Příloha zprávy: název a text čtený až při potřebě (PDF/OCR je drahé) – pro „shrň“ / „o čem to je?“. */
+                    val attachment: Attachment? = null)
+    class Attachment(val name: String, val text: () -> String?)
 
     /** Odkud odpověď pochází – uživatel i deník vidí, proč VEGA odpověděla zrovna takhle. */
-    enum class Source(val label: String) { VYPOCET("výpočet"), KALENDAR("kalendář"), NAHODA("náhoda"), RADA("rada – akce mimo VEGA"), MALE_RECI("malé řeči a otázky na VEGA") }
+    enum class Source(val label: String) { VYPOCET("výpočet"), KALENDAR("kalendář"), NAHODA("náhoda"), RADA("rada – akce mimo VEGA"), MALE_RECI("malé řeči a otázky na VEGA"), VYTAH("výtah z textu") }
 
     sealed interface Decision
     /** Odpověď bez modelu: [text] k zobrazení (i s poznámkou o původu), [skill] kdo odpověděl, [why] proč právě on. */
@@ -59,14 +62,34 @@ object Mind {
         }
     }
 
+    /** Výtah bez modelu (TextDigest): příloha + „shrň“, „Shrň mi tohle: …“, „shrň to“ po vloženém textu, samotný vložený článek. */
+    private val digest = object : Skill {
+        override val name = "výtah"
+        override fun answer(t: Turn): Answer? {
+            if (!t.noModel) return null
+            val td = cz.axiom.vega.core.TextDigest
+            t.attachment?.let { a ->  // s přílohou jen pokyn ke shrnutí přílohy; jinak nechat ostatní dovednosti
+                if (!td.followUp(t.text)) return null
+                val pick = a.text()?.let { td.summarize(it) } ?: return null
+                return Answer(td.render(pick, a.name, pasted = false, airgap = t.airgap), name, Source.VYTAH, "pokyn ke shrnutí přílohy „${a.name}“")
+            }
+            val prev = if (td.followUp(t.text)) t.prev else null
+            val pasted = td.isPastedText(t.text)
+            val body = td.request(t.text) ?: prev?.takeIf { it.length >= 150 } ?: t.text.takeIf { pasted } ?: return null
+            val pick = td.summarize(body) ?: return null
+            val why = when { body === prev -> "„shrň to“ navazuje na předchozí vložený text"; pasted -> "vložený delší text bez otázky"; else -> "pokyn ke shrnutí s textem" }
+            return Answer(td.render(pick, null, pasted, t.airgap), name, Source.VYTAH, why)
+        }
+    }
+
     /** Pozdravy, poděkování, otázky na VEGA, povely („/new“, „co umíš“) – jen bez modelu; s modelem je to jeho rozhovor. */
     private val smallTalk = object : Skill {
         override val name = "malé řeči"
         override fun answer(t: Turn) = if (!t.noModel) null else SmallTalk.answer(t.text, t.airgap)?.let { Answer(it, name, Source.MALE_RECI, "bez modelu: známá věta nebo otázka na VEGA") }
     }
 
-    /** Pořadí je jediné a popsané: navazující otázka (jen s předchozí zprávou), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), pak výpočty, nakonec malé řeči (jen bez modelu). */
-    val skills: List<Skill> = listOf(followUp, phone, quick, smallTalk)
+    /** Pořadí je jediné a popsané: navazující otázka (jen s předchozí zprávou), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), pak výpočty, nakonec malé řeči (jen bez modelu). */
+    val skills: List<Skill> = listOf(followUp, phone, digest, quick, smallTalk)
 
     /** [only] = jen vybrané dovednosti (před routerem běží jen „navazující otázka“, ať se nemění směrování ostatních zpráv). */
     fun decide(t: Turn, only: Set<String>? = null): Decision {

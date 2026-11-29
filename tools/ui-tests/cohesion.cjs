@@ -22,7 +22,7 @@ const ops = fs.readFileSync(path.join(root, 'vega/src/main/java/cz/axiom/vega/Op
 const decisionPoints = ops.filter(l => /offline\(text\)|SmallTalk\.(answer|phoneAction|isForgetAll)|TD\.(summarize|request|followUp|isPastedText)|QuickDays\.followUp|Router\.route\(|memory\.recall\(|Statement\.spendQuery|currencyOnline\(text\)|decide\(chatId|exportFollowUp\(/.test(l)).length;
 // zpomalit nástroje: nový ToolDef jen s odůvodněním v PLAN-DEN.md
 const tools = (fs.readFileSync(path.join(root, 'vegacore/src/main/kotlin/cz/axiom/vega/core/Tools.kt'), 'utf8').match(/ToolDef\("/g) || []).length;
-const BUDGET = { duplicateActions: 6, airgapSwitches: 2, foldCopies: 18, decisionPoints: 12, tools: 18 }; // 29. 11. – jen dolů
+const BUDGET = { duplicateActions: 6, airgapSwitches: 2, foldCopies: 18, decisionPoints: 7, tools: 18 }; // 29. 11. – jen dolů
 console.log(`Soudržnost: ${dup.length} akcí z víc míst (${dup.map(([a, s]) => `${a}: ${s.join(' + ')}`).join('; ')}), přepínač Bez sítě ${airgapSwitches}×, ruční kopie normalizace ${foldCopies}, rozhodovací místa v Ops ${decisionPoints} (cíl 2), nástroje ${tools}.`);
 assert.ok(dup.length <= BUDGET.duplicateActions, `přibyl překryv vstupů (${dup.length} > ${BUDGET.duplicateActions}) – viz SOUDRZNOST.md`);
 assert.ok(airgapSwitches <= BUDGET.airgapSwitches, `přibyl další přepínač Bez sítě (${airgapSwitches})`);

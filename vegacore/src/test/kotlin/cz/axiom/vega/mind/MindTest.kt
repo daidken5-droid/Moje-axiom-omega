@@ -22,7 +22,7 @@ class MindTest {
         listOf("napiš mi e-mail šéfovi", "co je CV", "Operation Prato").forEach { assertEquals(Mind.Pass, Mind.decide(Mind.Turn(it, now)), it) }
     }
 
-    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("navazující otázka", "telefon", "rychlé výpočty", "malé řeči"), Mind.skills.map { it.name })
+    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("navazující otázka", "telefon", "výtah", "rychlé výpočty", "malé řeči"), Mind.skills.map { it.name })
 
     /** K3: malé řeči jen bez modelu – s modelem „ahoj“ patří rozhovoru s modelem. */
     @Test fun smallTalkOnlyWithoutModel() {
@@ -36,5 +36,17 @@ class MindTest {
         assertEquals("navazující otázka", d.skill); assertTrue(d.text.contains("René") || d.text.contains("svátek"), d.text)
         assertEquals(Mind.Pass, Mind.decide(Mind.Turn("a zítra?", now), only = setOf("navazující otázka")))
         assertEquals(Mind.Pass, Mind.decide(Mind.Turn("kolik je 2 + 2", now), only = setOf("navazující otázka")))
+    }
+
+    /** K3: výtah v jádru – s přílohou jen na pokyn, příloha se čte až při potřebě, „shrň to“ z kontextu obratu. */
+    @Test fun digestSkill() {
+        val art = "Vláda dnes schválila rozpočet na příští rok. Schodek rozpočtu má být 230 miliard korun. Ministr financí řekl, že rozpočet počítá s růstem ekonomiky. Opozice kritizuje výdaje na dopravu a vysoký schodek rozpočtu. Rozpočet ještě musí schválit sněmovna, hlasování je v prosinci."
+        var read = 0
+        val att = Mind.Attachment("clanek.txt") { read++; art }
+        assertEquals(Mind.Pass, Mind.decide(Mind.Turn("děkuju", now, noModel = false, attachment = att)))
+        assertEquals(0, read, "bez pokynu ke shrnutí se příloha nečte")
+        assertIs<Mind.Answer>(Mind.decide(Mind.Turn("shrň", now, noModel = true, attachment = att))).let { assertEquals(Mind.Source.VYTAH, it.source); assertTrue(it.text.contains("clanek.txt")) }
+        assertIs<Mind.Answer>(Mind.decide(Mind.Turn("shrň to", now, noModel = true, prev = art))).let { assertTrue(it.why.contains("předchozí"), it.why) }
+        assertEquals(Mind.Pass, Mind.decide(Mind.Turn("shrň to", now, noModel = false, prev = art)))   // s modelem shrnuje model
     }
 }
