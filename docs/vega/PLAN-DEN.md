@@ -430,3 +430,36 @@ pevnou mezeru / pomlčku (R7, R8), „kdo má dnes svátek“ a „a zítra?“ 
 Návrh na zítra (neděle): docs vs. realita – uživatelská nápověda neuvádí dnešní offline dovednosti; PHONE-CHECKLIST doplnit o body výše.
 
 ## Den 29. 11. 2026 (neděle) – oblasti: dopoledne dokumentace vs. skutečnost (hinty, cesty v UI, texty); odpoledne týdenní souhrn a PHONE-CHECKLIST (co lze připravit pro telefon)
+
+### Týdenní souhrn 23.–29. 11. 2026 (neděle odpoledne)
+
+**Čísla:** Kotlin testy **288 → 538** (0 selhání), UI testy 4 → 5 (nový `paths.cjs`). Asi **200 commitů** jen do VEGA (po dnech UTC:
+23. 11. 36 · 24. 11. 42 · 25. 11. 42 · 26. 11. 0 · 27. 11. 29 · 28. 11. 37 · 29. 11. do poledne 14). AVIOR beze změny, útrata 0 Kč.
+CI „Build VEGA APK“: za týden spadly jen #263 a #267 na limit 429 Maven Central (ne kód) – příčina odstraněna 27. 11. (cache Gradle se
+zapisuje i na vývojové větvi), od té doby přes 50 běhů bez pádu. **Výpadek** 25. 11. ~21:00 → 27. 11. 09:18 UTC: celý čtvrtek bez kol.
+
+**Rotace oblastí a nejdůležitější skutečné nálezy (vše opraveno, každý s testem, který bez opravy padá):**
+| Den | Oblast | Nejvážnější nálezy |
+|---|---|---|
+| Po 23. 11. | laické dotazy · ranní přehled zpráv | ranní přehled RSS bez modelu (05:20 → 05:30), formulace kalkulačky a dat, nezávislá kontrola financí |
+| Út 24. 11. | výpisy z banky, CSV, PDF · UI | výpisy bez hlavičky / americké tisíce, audit 31 obrazovek × velikost písma |
+| St 25. 11. | paměť, úložiště · bezpečnost | poškozené soubory, souběh, most JS↔Kotlin, injekce z příloh / RSS / webu |
+| Pá 27. 11. | Hardware · regrese, lint | slabé WiFi heslo (≈ 29 → 60 bitů), skrytý znak U+202E v adrese NFC, cizí BLE/WiFi názvy rozbíjely tabulku, čtení velké karty po částech |
+| So 28. 11. | uživatel ChatGPT · red team | **tiché špatné odpovědi** (99 % DPH počítáno jako 21 %, přetečení u hodin), **pevná mezera vypínala všechny odpovědi bez modelu**, U+202E ve výtahu, „co je CV“ = 105 |
+| Ne 29. 11. | dokumentace vs. skutečnost | **slib „Bez sítě neodchází nic“ porušovaly dvě akce samoúprav** (teď pojistka na jediném místě `Ops.gh`), README tvrdilo závislost na AVIOR `:core`, checklist čekal 5 neexistujících hlášek, AUTONOMIE.md 3 tvrzení mimo kód, ZIP toast lhal o Stažených |
+
+**Nové dovednosti bez modelu (laik pozná):** výtah z textu / přílohy, jmeniny (366 dní, domácké tvary, „a zítra?“), státní svátky,
+DPH ve slovosledu, hodiny ± doba, doba jízdy, BMI, římská čísla, zlomky přesně, „5²“ / „½“, kostka / mince, povely „/new“, „/help“,
+navazující otázky; „co umíš?“ s příklady ověřenými testem.
+
+**Hlídací testy, které chrání proti návratu chyb dokumentace:** `DocsRealityTest` (názvy kódu v předávacích dokumentech, architektura
+vs. build, hlášky v checklistu, čísla v AUTONOMIE.md), `paths.cjs` (cesty „Nastavení › …“ a přes menu ☰ / ⋯), `CapabilityListTest`,
+`QuickFuzzTest` (5 000 vstupů, regexy bez zamrznutí).
+
+**Doporučení S1–T3:** S1 a S2 hotové (S2 čeká na telefon), S3 a T3 = scénáře v PHONE-CHECKLIST (NEOVĚŘENO), T1 refaktoring krok 3 hotov,
+T2 metrika routeru 47 / 16 / 9 bez chyby.
+
+**Telefon: NEOVĚŘENO** – za celý týden nic z výše uvedeného neprošlo skutečným telefonem. Nejdůležitější k vyzkoušení: PHONE-CHECKLIST
+řádky 41–49 (novinky týdne), 15b–16e (Hardware), Ranní přehled v Doze a odpověď se zamčenou obrazovkou.
+
+**Rizika / co zůstává:** UI testy v CI neběží (jen lokálně v každém kole); iOS verze jen jako rozbor (29. 11., bez práce – rozhodnutí uživatele).
