@@ -99,7 +99,7 @@ class OpsDecideTest {
     @Test fun depthRoutineVsConditionalDecision() {
         val r = Rec(); val o = ops(r); val chat = o.newChat()
         val p = say(o, r, chat, "Kolik je 12 × 250 Kč?").getString("text")
-        assertEquals("3 000 Kč", p)
+        assertTrue(p, p.startsWith("12 × 250 = 3 000 Kč") && p.contains("bez modelu")) // K3: součin z jádra – s výpočtem a poznámkou o původu
         val t = say(o, r, chat, "Vyplatí se roční tarif za 2 400 Kč oproti 250 Kč měsíčně?").getString("text")
         assertTrue(t, t.startsWith("Roční tarif se vyplatí, pokud budeš platit aspoň 10 měsíců"))
         assertTrue(t, t.contains("Při 8 měsících vyjde měsíční varianta o 400 Kč levněji") && t.contains("při 12 měsících roční o 600 Kč levněji") && t.contains("nevratná"))

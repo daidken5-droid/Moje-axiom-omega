@@ -924,7 +924,7 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
             val turn = cz.axiom.vega.mind.Mind.Turn(text, prev = chatId?.let { prevUserText(it) }, table = lastTable,
                 recall = { q -> memory.recall(q, ws?.let { "project:${it.root.name}" }) }, last = lastCore)
             // jádro rozhodne (útraty z tabulky, uložit do Excelu, „proč?“, „kde bydlím?“, „a zítra?“), aplikace vykoná
-            when (val d = cz.axiom.vega.mind.Mind.decide(turn, only = setOf("vysvětlení", "výpis", "export", "paměť", "navazující otázka"))) {
+            when (val d = cz.axiom.vega.mind.Mind.decide(turn, only = setOf("vysvětlení", "výpis", "export", "paměť", "navazující otázka", "součin"))) {
                 is cz.axiom.vega.mind.Mind.Answer -> { mindReply(chatId, d); return }
                 is cz.axiom.vega.mind.Mind.Act -> when (val ac = d.action) { is cz.axiom.vega.mind.Mind.Action.SaveTable -> { saveTable(chatId, d, ac.table, ac.base); return } }
                 cz.axiom.vega.mind.Mind.Pass -> {}
@@ -1801,7 +1801,6 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
             val task = text.substring(m.range.last + 1).trim().ifBlank { throw ToolError("Napiš, co mám na sobě změnit – třeba „vylepši se: tlačítko Odeslat ať je větší“.") }
             selfUpdate0(chat, task, "uživatel"); return true
         }
-        cz.axiom.vega.core.Econ.simpleProduct(text)?.let { reply(chat, it); return true }
         // bod zvratu
         // uložená kalkulace platí pro navázání („a kdyby cena byla 150?“, „ne, fixní jsou 5 000“) jen ve STEJNÉ konverzaci nebo čerstvě
         // (dřív: za týden v jiném chatu „ne, vlastně 2 lístky za 300“ → „Přepočteno s opravou“ staré kalkulace)

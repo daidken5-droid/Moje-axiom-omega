@@ -70,7 +70,7 @@ class OpsModelTest {
         val main = ask(o, ev, c, "kolik je 17 * 23"); assertEquals(0, f.n)
         val b = ev.mark(); o.chatTemp("kolik je 17 * 23"); val temp = ev.replyAfter(b).text
         assertEquals("dočasný chat volal model na přesný výpočet", 0, f.n)
-        assertTrue(main, main.contains("391")); assertTrue(temp, temp.contains("391")) // hlavní chat zatím odpovídá z decide() (Econ) – sjednotí přesun decide do jádra
+        assertEquals(main, temp); assertTrue(temp, temp.contains("391") && temp.contains("bez modelu"))
         val b2 = ev.mark(); o.chatTemp("napiš básničku"); ev.replyAfter(b2)
         assertEquals("rozhovor v dočasném chatu jde dál k modelu", 1, f.n)
     }

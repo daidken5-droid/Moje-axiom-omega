@@ -64,6 +64,16 @@ object Mind {
         }
     }
 
+    /** „kolik je 5 × 250 Kč“, „17 * 23“ – součin (i s měnou/kusy) rozhoduje už před routerem (dřív reflex Econ.simpleProduct v Ops.decide, bez poznámky o původu). */
+    private val product = object : Skill {
+        override val name = "součin"
+        override fun answer(t: Turn): Answer? {
+            val p = cz.axiom.vega.core.Econ.simpleProduct(t.text) ?: return null
+            val text = Quick.answer(t.text, t.now) ?: p  // stejné znění jako kalkulačka v jiných cestách; s jednotkou („1 250 Kč“) jen součin
+            return Answer(Quick.withNote(text), name, Source.VYPOCET, "součin dvou čísel, spočítaný přesně vlastním kódem")
+        }
+    }
+
     /** „proč?“, „jak jsi na to přišel?“, „odkud to víš?“ hned po odpovědi jádra – kdo odpověděl, z jakého zdroje a proč (K5). */
     private val explain = object : Skill {
         override val name = "vysvětlení"
@@ -163,8 +173,8 @@ object Mind {
         override fun answer(t: Turn) = if (!t.noModel) null else SmallTalk.answer(t.text, t.airgap)?.let { Answer(it, name, Source.MALE_RECI, "bez modelu: známá věta nebo otázka na VEGA") }
     }
 
-    /** Pořadí je jediné a popsané: vysvětlení (jen na „proč?“ po odpovědi jádra), výpis (jen s tabulkou z této konverzace), export výpisu (akce, vykoná aplikace), paměť (vlastní údaj má přednost), navazující otázka (jen s předchozí zprávou), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), kurz ČNB (jen se zdrojem kurzů, před kalkulačkou), pak výpočty, nakonec malé řeči (jen bez modelu). */
-    val skills: List<Skill> = listOf(explain, statement, export, memory, followUp, phone, digest, rate, quick, smallTalk)
+    /** Pořadí je jediné a popsané: vysvětlení (jen na „proč?“ po odpovědi jádra), výpis (jen s tabulkou z této konverzace), export výpisu (akce, vykoná aplikace), paměť (vlastní údaj má přednost), navazující otázka (jen s předchozí zprávou), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), kurz ČNB (jen se zdrojem kurzů, před kalkulačkou), součin (před routerem), pak výpočty, nakonec malé řeči (jen bez modelu). */
+    val skills: List<Skill> = listOf(explain, statement, export, memory, followUp, phone, digest, rate, product, quick, smallTalk)
 
     /** [only] = jen vybrané dovednosti (před routerem běží jen „navazující otázka“, ať se nemění směrování ostatních zpráv). */
     fun decide(t: Turn, only: Set<String>? = null): Decision {
