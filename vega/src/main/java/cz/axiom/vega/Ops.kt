@@ -967,8 +967,11 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
     private fun chatTemp0(text: String) = submit {
         val intent = Router.route(text, Router.Ctx(false, null, false, false, null))
         if (intent is Router.Intent.Remember) { reply(null, "V dočasném chatu si nic neukládám – tohle zapomenu po zavření okna."); return@submit }
-        val a = llmOrNull(null, listOf(ChatMessage(Role.SYSTEM, SYSTEM_TALK + "\nDOČASNÝ CHAT: nic z něj neukládej, neodkazuj na paměť.")) + history(null, tempTurns) + ChatMessage(Role.USER, text), consent = null)
-            ?: (cz.axiom.vega.mind.Mind.decide(cz.axiom.vega.mind.Mind.Turn(text, noModel = true, airgap = settings.airgap)) as? cz.axiom.vega.mind.Mind.Answer)?.text ?: "Bez připojeného cloudu ti v dočasném chatu odpovím jen na jednoduché věci (čas, výpočty). Klíč přidáš v Nastavení."
+        // stejné rozhodnutí jako v hlavním chatu (K4): přesná odpověď jádra má přednost před modelem; jádro bez modelu i jako záloha
+        val noModel = offlineOnly()
+        val a = coreAnswer(text, null, noModel, tempTurns.lastOrNull()?.first)?.text
+            ?: llmOrNull(null, listOf(ChatMessage(Role.SYSTEM, SYSTEM_TALK + "\nDOČASNÝ CHAT: nic z něj neukládej, neodkazuj na paměť.")) + history(null, tempTurns) + ChatMessage(Role.USER, text), consent = null)
+            ?: (if (!noModel) coreAnswer(text, null, true, null)?.text else null) ?: "Bez připojeného cloudu ti v dočasném chatu odpovím jen na jednoduché věci (čas, výpočty). Klíč přidáš v Nastavení."
         tempTurns += text to a; if (tempTurns.size > 20) tempTurns.removeAt(0)
         reply(null, a)
     }
@@ -1209,6 +1212,17 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
     /** Dnešní datum + pravidlo aktuálnosti: bez webu jsou znalosti modelu staré – u aktuálních věcí to říct. */
     private val SYSTEM_TALK get() = SYSTEM_TALK0 + "\nDnes je ${java.time.LocalDate.now()}. U aktuálních témat (volby, ceny, kurzy, zprávy, sport) bez podkladů z webu řekni, že nemáš živá data a odpovídáš ze znalostí, které můžou být zastaralé."
 
+    /** JEDINÉ místo, kde cesta rozhovoru (hlavní i dočasný chat) volá kognitivní jádro (K4). S modelem rozhodne jádro jen krátké zprávy
+     *  bez přílohy (výpočet, kurz ČNB, rada); bez modelu i výtah z přílohy / vloženého textu a malé řeči. null = odpoví model (nebo „nevím“). */
+    private fun coreAnswer(text: String, att: Value.Bytes?, noModel: Boolean, prev: String?): cz.axiom.vega.mind.Mind.Answer? {
+        val short = att == null && text.length < 200
+        if (!noModel && !short) return null
+        val turn = cz.axiom.vega.mind.Mind.Turn(text, noModel = noModel, airgap = settings.airgap, prev = prev,
+            attachment = if (noModel) att?.let { a -> cz.axiom.vega.mind.Mind.Attachment(a.name) { runCatching { attText(a) }.getOrNull() } } else null,
+            rates = if (short) ({ cnbTable() }) else null)
+        return cz.axiom.vega.mind.Mind.decide(turn) as? cz.axiom.vega.mind.Mind.Answer
+    }
+
     private fun talk(chat: String?, text: String, intent: Router.Intent.Talk, ws: Workspace?) {
         val scope = ws?.let { "project:${it.root.name}" }
         val style = when { intent.thinkingAloud -> "\nUživatel přemýšlí nahlas: nic neprováděj, pomoz mu s úvahou (otázka, protiargument, jedna možnost navíc)."; intent.creative -> "\nKreativní úloha: dej víc různých nápadů, krátce, s jedním doporučením."; else -> "" }
@@ -1225,10 +1239,7 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
         // navíc výtah z přílohy či vloženého textu a malé řeči – text přílohy se čte až když ho jádro potřebuje.
         val noModel = offlineOnly()
         if (noModel || att == null && text.length < 200) {
-            val turn = cz.axiom.vega.mind.Mind.Turn(text, noModel = noModel, airgap = settings.airgap, prev = if (noModel) chat?.let { prevUserText(it) } else null,
-                attachment = if (noModel) att?.let { a -> cz.axiom.vega.mind.Mind.Attachment(a.name) { runCatching { attText(a) }.getOrNull() } } else null,
-                rates = if (att == null && text.length < 200) ({ cnbTable() }) else null)
-            val d = cz.axiom.vega.mind.Mind.decide(turn) as? cz.axiom.vega.mind.Mind.Answer
+            val d = coreAnswer(text, att, noModel, if (noModel) chat?.let { prevUserText(it) } else null)
             if (!noModel) { if (d != null) { mindReply(chat, d); return } }
             else {
                 // bez klíče rovnou tlačítko k průvodci (laik se nemusí vracet na úvod); ne v Bez sítě a ne u „Pouze vlastní modely“ – u výpočtu ne

@@ -64,6 +64,17 @@ class OpsModelTest {
         assertTrue(a, a.contains("Nic jsem nenastavil")); assertEquals(0, f.n)
     }
 
+    /** K4: dočasný chat rozhoduje STEJNĚ jako hlavní – přesný výpočet / rada z jádra bez modelu; dřív model první, jádro jen záloha. */
+    @Test fun tempChatUsesSameCoreAsMainChat() {
+        val (o, ev, f) = setup(); val c = o.newChat()
+        val main = ask(o, ev, c, "kolik je 17 * 23"); assertEquals(0, f.n)
+        val b = ev.mark(); o.chatTemp("kolik je 17 * 23"); val temp = ev.replyAfter(b).text
+        assertEquals("dočasný chat volal model na přesný výpočet", 0, f.n)
+        assertTrue(main, main.contains("391")); assertTrue(temp, temp.contains("391")) // hlavní chat zatím odpovídá z decide() (Econ) – sjednotí přesun decide do jádra
+        val b2 = ev.mark(); o.chatTemp("napiš básničku"); ev.replyAfter(b2)
+        assertEquals("rozhovor v dočasném chatu jde dál k modelu", 1, f.n)
+    }
+
     /** Kolo C10: Bez sítě = model se nezavolá po ŽÁDNÉ cestě (rozhovor, příloha, dlouhý dokument, rešerše, dočasný chat, paměť v kontextu). */
     @Test fun airgapNeverCallsModel() {
         val (o, ev, f) = setup(); o.settings.airgap = true; val c = o.newChat()
