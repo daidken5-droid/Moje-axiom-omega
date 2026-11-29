@@ -643,7 +643,7 @@ class Bridge(private val a: MainActivity) {
             } catch (e: Exception) { a.send("error", JSONObject().put("text", "Testy se nepodařilo spustit: ${e.message?.take(160)}")) }
         }
     }
-    @JavascriptInterface fun exportProject(id: String) = safe { val w = ops.workspace(id); JSONObject.quote(ops.out.save("${w.name}.zip", "application/zip", w.exportZip()).name) }
+    @JavascriptInterface fun exportProject(id: String) = safe { val w = ops.workspace(id); ops.out.save("${w.name}.zip", "application/zip", w.exportZip()).let { JSONObject().put("name", it.name).put("public", it.public != null) } }
     @JavascriptInterface fun wifiScan(chat: String) = safe { a.wifiScan(chat.takeIf { it != "temp" }); true }
     @JavascriptInterface fun nfc(chat: String) = safe { a.nfcStart(chat.takeIf { it != "temp" }) }
     // --- Hardware: virtuální karty VEGA ---

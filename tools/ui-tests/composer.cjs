@@ -73,6 +73,11 @@ for (const ir of [false, true]) { mock.hwCapabilities={nfc:true,nfcOn:true,hce:t
   run('globalThis.__realSheet=sheet; sheet=h=>{globalThis.__sheet=h}'); run('hardwareSheet()'); const hw=run('globalThis.__sheet'); run('sheet=globalThis.__realSheet');
   assert.doesNotMatch(hw,/Pixel 9a/); assert.match(hw, ir ? /telefon má IR vysílač/ : /telefon nemá IR vysílač/); }
 delete mock.hwCapabilities; delete mock.hwJson;
+// neděle 29. 11.: ZIP projektu – toast „ve Stažené/VEGA“ jen když se veřejná kopie opravdu uložila (jinak soubor zůstal jen v aplikaci)
+{ const toasts=[]; run('globalThis.__realToast=toast'); ctx.__t=toasts; run('toast=m=>__t.push(String(m))');
+  mock.exportProject={name:'Projekt.zip',public:false}; run("act('zip',{p:'x'})"); assert.doesNotMatch(toasts.join('|'),/Stažené/, toasts.join('|'));
+  mock.exportProject={name:'Projekt.zip',public:true}; run("act('zip',{p:'x'})"); assert.match(toasts.join('|'),/Stažené\/VEGA/);
+  run('toast=globalThis.__realToast'); delete mock.exportProject; }
 // feature freeze: úvod max 6 akcí; Hardware/WiFi/Projekty nejsou v „+“ ani v menu
 mock.home={buttons:[1,2,3,4,5,6,7].map(i=>({id:'b'+i,name:'Tlačítko '+i,inputKind:'BYTES'})),engine:true,project:{name:'P'}};run("S.space={kind:'chat',id:'c0'}");
 assert.ok((run('emptyState()').match(/data-act="(runBtn|say|pick|findDocs|freeSetup|pickModel)"/g)||[]).length<=6,'úvod má mít nejvýš 6 akcí');
