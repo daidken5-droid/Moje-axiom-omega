@@ -16,6 +16,13 @@ skutečné chyby test, který bez opravy selže → oprava → plná sada (`:veg
 `composer`, `audit`, `robust`, `xss`) → commit + push na `claude/reverse-engineer-ai-app-o5jhyd`. Bez nálezu se
 zapíše „bez nálezu“ a co bylo prověřeno.
 
+**Soudržnost před funkcemi (pokyn uživatele 29. 11., platí pro denní i noční kola, má přednost před rotací):** VEGA se nesmí
+rozrůstat do dalších samostatných funkcí – největší hodnota je ve sjednocení stávajících do jednoho soudržného systému. Pravidla,
+hlavní cesty produktu, inventura překryvů a měřítka: `docs/vega/SOUDRZNOST.md`. Stručně: nová funkce jen když sloučí / nahradí
+existující nebo zacelí mezeru v hlavní cestě (jinak „Návrh (soudržnost)“ do `PLAN-DEN.md`); každý commit má řádek `Soudržnost:`;
+kolo soudržnosti 1× dopoledne a 1× odpoledne (v noci každé 4. kolo); západka `tools/ui-tests/cohesion.cjs` (překryvy a kopie
+logiky jen ubývají); uzávěrka zapíše stav měřítek. Oprava chyby přednostně na jednom společném místě, ne další podmínkou u volajícího.
+
 **Tvrdý refaktoring (na žádost uživatele od 25. 11., platí každý den):** aspoň jednou za dopoledne a jednou za
 odpoledne kolo refaktoringu v dané oblasti – duplicity (stejná logika na víc místech → jedno místo), dlouhé funkce,
 roztroušené konstanty, ruční kopie v `Ops.kt` / `MainActivity.kt` / `app.js`. Postup: před změnou ochranný test

@@ -68,9 +68,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: UI logika bez prohlížeče (composer – obsluha obrazovek, paths – cesty „Nastavení › …“ z hlášek)
+      - name: UI logika bez prohlížeče (composer – obsluha obrazovek, paths – cesty z hlášek, cohesion – západka soudržnosti)
         # dřív jen lokálně v každém kole; audit / robust / xss potřebují Chromium (Playwright) a zůstávají lokální
-        run: node tools/ui-tests/composer.cjs && node tools/ui-tests/paths.cjs
+        run: node tools/ui-tests/composer.cjs && node tools/ui-tests/paths.cjs && node tools/ui-tests/cohesion.cjs
       - name: Výsledky testů
         if: always()
         uses: actions/upload-artifact@v4

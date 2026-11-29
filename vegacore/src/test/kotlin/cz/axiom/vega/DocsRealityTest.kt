@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
  */
 class DocsRealityTest {
     private val root = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "docs/vega").isDirectory }
-    private val docs = listOf("README.md", "PHONE-CHECKLIST.md", "TEST-PLAN-LAIK.md", "AUTONOMIE.md").map { File(root, "docs/vega/$it") }
+    private val docs = listOf("README.md", "PHONE-CHECKLIST.md", "TEST-PLAN-LAIK.md", "AUTONOMIE.md", "SOUDRZNOST.md").map { File(root, "docs/vega/$it") }
     // záměrně neexistující: seznam odstraněného mrtvého kódu v README, názvy souborů, výstup adb
     private val allowed = setOf("configured", "forgetAll", "TempContext", "sameAs", "AUTONOMIE", "SHA256SUMS", "TotalTime")
 

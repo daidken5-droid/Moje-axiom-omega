@@ -1,0 +1,24 @@
+// Soudržnost před funkcemi (29. 11., pokyn uživatele) – ZÁPADKA: překryvy vstupů v UI a ruční kopie logiky nesmí růst.
+// Snížení = přepiš číslo níž (jen dolů). Zvýšení jen s odůvodněním v docs/vega/PLAN-DEN.md. Pravidla: docs/vega/SOUDRZNOST.md.
+const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
+const root = path.join(__dirname, '../..');
+const ui = fs.readFileSync(path.join(root, 'vega/src/main/assets/ui/app.js'), 'utf8');
+const html = fs.readFileSync(path.join(root, 'vega/src/main/assets/ui/index.html'), 'utf8');
+const body = n => { const i = ui.indexOf('function ' + n + '('); assert.ok(i >= 0, 'chybí ' + n); const j = ui.indexOf('\nfunction ', i + 10); return ui.slice(i, j < 0 ? undefined : j); };
+const acts = s => new Set([...s.matchAll(/data-act="([a-zA-Z]+)"/g)].map(m => m[1]).filter(a => !['close', 'say', 'star', 'useTool', 'libTab'].includes(a)));
+// povrchy, ze kterých laik spouští akce (Nastavení a Hardware celé, včetně „Pro pokročilé“)
+const surfaces = { 'úvod': acts(body('emptyState')), '„+“': acts(body('plusSheet')), 'menu': acts(body('drawer')), 'Nastavení': acts(body('settingsSheet')),
+  'Hardware': acts(body('hardwareSheet')), 'Kdo odpovídá': acts(body('modelSheet')), 'lišta': acts(html.split('<main')[0]) };
+// „Bez sítě“ je přepínač (data-set), ne data-act – počítá se zvlášť
+const airgapSwitches = (ui.match(/data-set="airgap"/g) || []).length;
+const where = {}; for (const [s, set] of Object.entries(surfaces)) for (const a of set) (where[a] = where[a] || []).push(s);
+const dup = Object.entries(where).filter(([, s]) => s.length > 1);
+const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.kt') ? [path.join(d, e.name)] : []);
+const kt = [...walk(path.join(root, 'vega/src/main')), ...walk(path.join(root, 'vegacore/src/main'))].map(f => fs.readFileSync(f, 'utf8')).join('\n');
+const foldCopies = (kt.match(/Text\.fold\([^)]*\)\)?\.lowercase\(\)\.trim\(\)/g) || []).length;
+
+const BUDGET = { duplicateActions: 6, airgapSwitches: 2, foldCopies: 18 }; // 29. 11. – jen dolů
+console.log(`Soudržnost: ${dup.length} akcí z víc míst (${dup.map(([a, s]) => `${a}: ${s.join(' + ')}`).join('; ')}), přepínač Bez sítě ${airgapSwitches}×, ruční kopie normalizace ${foldCopies}.`);
+assert.ok(dup.length <= BUDGET.duplicateActions, `přibyl překryv vstupů (${dup.length} > ${BUDGET.duplicateActions}) – viz SOUDRZNOST.md`);
+assert.ok(airgapSwitches <= BUDGET.airgapSwitches, `přibyl další přepínač Bez sítě (${airgapSwitches})`);
+assert.ok(foldCopies <= BUDGET.foldCopies, `přibyla ruční kopie normalizace textu (${foldCopies} > ${BUDGET.foldCopies}) – použij společnou funkci`);

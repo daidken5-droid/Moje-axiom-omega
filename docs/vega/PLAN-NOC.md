@@ -586,3 +586,9 @@ Automatické obnovení: naplánovaná úloha každou hodinu v :17 (13–23 h) ve
 
 ## Problémy
 - ~~DNS rebinding~~ – vyřešeno bodem 52 (kontrola skutečné adresy soketu před TLS); přes proxy jen kontrola překladu.
+
+## Soudržnost před funkcemi (od 29. 11. 2026, pokyn uživatele)
+
+Platí i pro noční kola: viz `docs/vega/SOUDRZNOST.md`. Každé čtvrté noční kolo je kolo soudržnosti (odstranit jeden překryv
+z inventury nebo jednu kopii logiky); nové funkce jen podle pravidla 1; každý commit s řádkem `Soudržnost:`; uzávěrka noci zapíše
+výstup `tools/ui-tests/cohesion.cjs`.
