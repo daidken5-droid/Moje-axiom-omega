@@ -22,7 +22,7 @@ class MindTest {
         listOf("napiš mi e-mail šéfovi", "co je CV", "Operation Prato").forEach { assertEquals(Mind.Pass, Mind.decide(Mind.Turn(it, now)), it) }
     }
 
-    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("vysvětlení", "výpis", "export", "paměť", "navazující otázka", "důkazy", "samoúprava", "rozšíření", "telefon", "výtah", "kurz", "součin", "bod zvratu", "tarif", "dokument", "export výsledku", "rychlé výpočty", "malé řeči"), Mind.skills.map { it.name })
+    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("vysvětlení", "výpis v měně", "výpis", "export", "paměť", "navazující otázka", "důkazy", "samoúprava", "rozšíření", "telefon", "výtah", "kurz", "součin", "bod zvratu", "tarif", "dokument", "export výsledku", "rychlé výpočty", "malé řeči"), Mind.skills.map { it.name })
 
     /** K3: malé řeči jen bez modelu – s modelem „ahoj“ patří rozhovoru s modelem. */
     @Test fun smallTalkOnlyWithoutModel() {
@@ -201,5 +201,20 @@ class MindTest {
         assertEquals(listOf("a.pdf", "b.pdf"), ((Mind.decide(att) as Mind.Act).action as Mind.Action.Evidence).added.map { it.name })
         Mind.decide(Mind.Turn("shrň mi to", now, attachedDocs = 2 to { read++; emptyList() }))
         assertEquals(1, read)
+    }
+
+    /** K6 – kombinace dovedností: „kolik jsem utratil za jídlo v eurech?“ = útraty z výpisu (výpis) + převod podle lístku ČNB (kurz). Dřív „v eurech“ tiše ignorováno. */
+    @Test fun statementInForeignCurrencyCombinesTwoSkills() {
+        val tb = cz.axiom.vega.core.Value.Table(listOf("Datum", "Částka", "Popis"), listOf(listOf("2026-11-01", "-250,00", "Albert Praha"), listOf("2026-11-03", "-1 000,00", "Lidl"), listOf("2026-11-05", "30 000,00", "Výplata")))
+        val cnb = cz.axiom.vega.calc.CnbRates.parse("27.11.2026 #230\nzemě|měna|množství|kód|kurz\nEMU|euro|1|EUR|25,000\nUSA|dolar|1|USD|20,000\n")
+        val a = assertIs<Mind.Answer>(Mind.decide(Mind.Turn("kolik jsem utratil za jídlo v eurech?", now, table = tb, rates = { cnb })))
+        assertEquals("výpis v měně", a.skill)
+        val sp = { x: String -> x.replace('\u00A0', ' ').replace('\u202F', ' ') }
+        assertTrue(sp(a.text).contains("1 250,00 Kč ≈ **50 EUR**") && a.text.contains("kurz ČNB k 27.11.2026"), a.text)
+        assertTrue(a.why.contains("výpis") && a.why.contains("kurz"), a.why)
+        // bez měny → obyčejný výpis; bez lístku (Bez sítě) poctivě řekne, že kurz nezná, a částku nechá v Kč
+        assertEquals("výpis", (Mind.decide(Mind.Turn("kolik jsem utratil za jídlo?", now, table = tb, rates = { cnb })) as Mind.Answer).skill)
+        val off = assertIs<Mind.Answer>(Mind.decide(Mind.Turn("kolik jsem utratil v dolarech?", now, table = tb, airgap = true, rates = { null })))
+        assertTrue(sp(off.text).contains("1 250,00 Kč") && off.text.contains("Kurz USD offline neznám"), off.text)
     }
 }

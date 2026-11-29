@@ -102,4 +102,4 @@ K5 začato (důvod v deníku a na „proč?“; od noci 29./30. 11. i po odpově
 ### Noc 29./30. 11. – stav jádra
 Ops.decide() zrušeno: bod zvratu, tarif, součin, samoúprava, rozšíření, uložení odpovědi jako dokumentu, export tabulky a hodnocení důkazů
 jsou dovednosti jádra (14 dovedností + akce, které vykoná aplikace). V Ops rozhoduje jen jádro (2 volání) a router (2 volání) –
-rozhodovací místa 2 (cíl splněn). Další krok: router jako poslední dovednost jádra (K3 dokončení), K6 kombinace dovedností.
+rozhodovací místa 2 (cíl splněn). K6 začato: dovednost „výpis v měně“ – „kolik jsem utratil za jídlo v eurech?“ = výpis (útraty v Kč) + kurz ČNB (dřív „v eurech“ tiše ignorováno, odpověď jen v Kč); Bez sítě poctivě „kurz neznám“. Další krok: router jako poslední dovednost jádra (K3 dokončení), další kombinace (K6).

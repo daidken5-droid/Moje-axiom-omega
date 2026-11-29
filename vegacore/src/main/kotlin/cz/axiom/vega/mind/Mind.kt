@@ -226,6 +226,30 @@ object Mind {
         }
     }
 
+    /** K6 – „kolik jsem utratil za jídlo v eurech?“: dovednost „výpis“ spočítá útraty v Kč, dovednost „kurz“ je převede podle lístku ČNB. */
+    private val statementInCurrency = object : Skill {
+        override val name = "výpis v měně"
+        private val cur = Regex("\\s+(?:v|ve|na)\\s+(eur\\w*|dolar\\w*|usd|libr\\w*|gbp|frank\\w*|chf|zlot\\w*|pln)$")
+        private fun code(w: String) = when { w.startsWith("eur") -> "EUR"; w.startsWith("dolar") || w == "usd" -> "USD"; w.startsWith("libr") || w == "gbp" -> "GBP"; w.startsWith("frank") || w == "chf" -> "CHF"; else -> "PLN" }
+        override fun answer(t: Turn): Answer? {
+            val tb = t.table ?: return null
+            val src = t.rates ?: return null
+            val q = cz.axiom.vega.base.Text.query(t.text)
+            val m = cur.find(q) ?: return null
+            val to = code(m.groupValues[1])
+            val base = statement.answer(t.copy(text = q.substring(0, m.range.first))) ?: return null  // výpis bez měny
+            val amounts = Regex("\\*\\*([−-]?\\d[\\d \\u00A0\\u202F]*(?:,\\d+)?) Kč\\*\\*").findAll(base.text).toList()  // tisíce s pevnou / úzkou mezerou
+            if (amounts.isEmpty()) return null
+            val tab = src()
+            val note = if (tab == null) "\n_Kurz ${to} offline neznám${if (t.airgap) " (režim Bez sítě)" else ""} – částky nechávám v Kč._" else {
+                val conv = amounts.mapNotNull { a -> cz.axiom.vega.core.CzNum.parse(a.groupValues[1].replace('−', '-').replace(Regex("[\\s\\u00A0\\u202F]"), ""), false)?.let { v ->
+                    cz.axiom.vega.calc.CnbRates.convert(tab, kotlin.math.abs(v), "CZK", to)?.let { "${a.groupValues[1].trimStart('−', '-')} Kč ≈ **${Quick.fmtPublic(Math.round(it * 100) / 100.0)} $to**" } } }
+                if (conv.isEmpty()) return null
+                "\n" + conv.joinToString(" · ") + "\n_(kurz ČNB k ${tab.date}; referenční fixing)_" }
+            return Answer(base.text + note, name, Source.VYPIS, "kombinace dovedností: výpis spočítal útraty v Kč, kurz ČNB je převedl na $to")
+        }
+    }
+
     /** „kde bydlím?“, „jak se jmenuju?“ – z toho, co si uživatel nechal zapamatovat (bez modelu i bez sítě). */
     private val memory = object : Skill {
         override val name = "paměť"
@@ -324,8 +348,8 @@ object Mind {
         override fun answer(t: Turn) = if (!t.noModel) null else SmallTalk.answer(t.text, t.airgap)?.let { Answer(it, name, Source.MALE_RECI, "bez modelu: známá věta nebo otázka na VEGA") }
     }
 
-    /** Pořadí je jediné a popsané: vysvětlení (jen na „proč?“ po odpovědi jádra), výpis (jen s tabulkou z této konverzace), export výpisu (akce, vykoná aplikace), paměť (vlastní údaj má přednost), navazující otázka (jen s předchozí zprávou), důkazy (≥ 2 doklady), samoúprava a rozšíření (akce, jen s GitHubem / v projektu), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), kurz ČNB (jen se zdrojem kurzů, před kalkulačkou), součin, bod zvratu, tarif, uložení odpovědi jako dokumentu a export výsledku (před routerem), pak výpočty, nakonec malé řeči (jen bez modelu). */
-    val skills: List<Skill> = listOf(explain, statement, export, memory, followUp, evidence, selfUpdate, extension, phone, digest, rate, product, breakEven, tariff, document, resultExport, quick, smallTalk)
+    /** Pořadí je jediné a popsané: vysvětlení (jen na „proč?“ po odpovědi jádra), výpis v měně (kombinace výpis + kurz, K6), výpis (jen s tabulkou z této konverzace), export výpisu (akce, vykoná aplikace), paměť (vlastní údaj má přednost), navazující otázka (jen s předchozí zprávou), důkazy (≥ 2 doklady), samoúprava a rozšíření (akce, jen s GitHubem / v projektu), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), kurz ČNB (jen se zdrojem kurzů, před kalkulačkou), součin, bod zvratu, tarif, uložení odpovědi jako dokumentu a export výsledku (před routerem), pak výpočty, nakonec malé řeči (jen bez modelu). */
+    val skills: List<Skill> = listOf(explain, statementInCurrency, statement, export, memory, followUp, evidence, selfUpdate, extension, phone, digest, rate, product, breakEven, tariff, document, resultExport, quick, smallTalk)
 
     /** [only] = jen vybrané dovednosti (před routerem běží jen „navazující otázka“, ať se nemění směrování ostatních zpráv). */
     fun decide(t: Turn, only: Set<String>? = null): Decision {

@@ -947,9 +947,10 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
                 econ = kv.read(ek)?.let { cz.axiom.vega.core.Econ.Unit.parse(it) }?.let { cz.axiom.vega.mind.Mind.Saved(it, System.currentTimeMillis() - kv.modified(ek), sameChat = kv.read("$ek.chat") == (chatId ?: "temp")) },
                 inProject = scope != "global", canSelfUpdate = vault.has("github"), resultIsTable = lastRunIn(chatId)?.last is Value.Table,
                 evidence = kv.read(evidenceKey(chatId))?.let { runCatching { JSONArray(it) }.getOrNull() }?.let { EvidenceCards.docsOf(it) },
-                attachedDocs = evDocs.size to { evDocs.map { evidenceDoc(it) } })
+                attachedDocs = evDocs.size to { evDocs.map { evidenceDoc(it) } },
+                rates = { cnbTable() })  // líně: lístek ČNB jen u „… v eurech“ nad výpisem (K6)
             // jádro rozhodne (útraty z tabulky, uložit do Excelu, „proč?“, „kde bydlím?“, „a zítra?“), aplikace vykoná
-            when (val d = cz.axiom.vega.mind.Mind.decide(turn, only = if (msgAtt.isEmpty()) setOf("vysvětlení", "výpis", "export", "paměť", "navazující otázka", "samoúprava", "rozšíření", "součin", "bod zvratu", "tarif", "dokument", "export výsledku", "důkazy") else setOf("důkazy", "samoúprava", "rozšíření", "součin", "bod zvratu", "tarif", "dokument", "export výsledku"))) {
+            when (val d = cz.axiom.vega.mind.Mind.decide(turn, only = if (msgAtt.isEmpty()) setOf("vysvětlení", "výpis v měně", "výpis", "export", "paměť", "navazující otázka", "samoúprava", "rozšíření", "součin", "bod zvratu", "tarif", "dokument", "export výsledku", "důkazy") else setOf("důkazy", "samoúprava", "rozšíření", "součin", "bod zvratu", "tarif", "dokument", "export výsledku"))) {
                 is cz.axiom.vega.mind.Mind.Answer -> { mindReply(chatId, d); return }
                 is cz.axiom.vega.mind.Mind.Act -> when (val ac = d.action) {
                     is cz.axiom.vega.mind.Mind.Action.SaveTable -> { saveTable(chatId, d, ac.table, ac.base); return }
