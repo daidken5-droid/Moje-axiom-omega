@@ -62,7 +62,7 @@ object Mind {
         private val ask = Regex("^(a )?(proc|proc to|proc zrovna tohle|jak jsi na to prisel|jak jsi na to prisla|jak jsi to spocital|odkud to vis|z ceho to mas|z ceho vychazis|jak to vis)$")
         override fun answer(t: Turn): Answer? {
             val l = t.last ?: return null
-            val q = cz.axiom.vega.base.Text.fold(cz.axiom.vega.base.Text.clean(t.text)).lowercase().trim().trimEnd('?', '!', '.', ' ')
+            val q = cz.axiom.vega.base.Text.query(t.text)
             if (!ask.matches(q)) return null
             return Answer("Odpověděla dovednost „${l.skill}“ (zdroj: ${l.source.label}) – ${l.why}. Žádný jazykový model, nic se nedomýšlelo; " +
                 "když si nejsem jistá, neodpovím nebo se zeptám.", name, Source.VYSVETLENI, "dotaz na původ předchozí odpovědi")

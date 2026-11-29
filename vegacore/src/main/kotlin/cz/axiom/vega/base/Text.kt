@@ -30,6 +30,13 @@ object Text {
     private const val OPEN_Q = "\"'„“”‚‘«»"
     private const val CLOSE_Q = "\"'“”‘’«»"
 
+    /**
+     * DOTAZ K POROZUMĚNÍ (29. 11.): jedna normalizace pro jádro a dovednosti – bez neviditelných znaků (clean), bez diakritiky,
+     * malými písmeny, bez koncové interpunkce (? . ! ,), mezery sjednocené. Dřív ruční kopie v 9 modulech, každá trochu jiná
+     * (hlídá západka cohesion.cjs).
+     */
+    fun query(raw: String): String = fold(clean(raw)).lowercase().trim().trimEnd('?', '.', '!', ',', ' ').replace(Regex("\\s+"), " ")
+
     /** Slova (písmena a číslice) delší než [min] znaků, malými písmeny. */
     fun words(s: String, min: Int = 3): List<String> = Regex("[\\p{L}\\p{Nd}]+").findAll(s.lowercase()).map { it.value }.filter { it.length >= min }.toList()
 }

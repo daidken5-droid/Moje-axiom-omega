@@ -16,7 +16,7 @@ object SmallTalk {
     private const val CAN_SHORT = "počítat, převádět jednotky, kalendář se svátky a jmeninami, výtah z textu a výpisy z banky (víc napiš „co umíš?“)"
 
     fun answer(raw: String, airgap: Boolean): String? {
-        val t = Text.fold(Text.clean(raw)).lowercase().trim().trimEnd('!', '.', '?', ' ', ',').replace(Regex("\\s+"), " ")
+        val t = Text.query(raw)
         val mode = if (airgap) "Teď běžím v režimu Bez sítě" else "Teď nemám připojený model"
         fun m(vararg p: String) = p.any { Regex("^(?:$it)$").matches(t) }
         return when {
@@ -83,7 +83,7 @@ object SmallTalk {
      * i když je model připojený (model by mohl odpovědět „budík nastaven“, aniž by se cokoli stalo). Psaní textu SMS nechá modelu.
      */
     fun phoneAction(raw: String): String? {
-        val t = Text.fold(Text.clean(raw)).lowercase().trim().trimEnd('!', '.', '?', ' ').removePrefix("prosim ").removePrefix("vego ").removePrefix("vega ")
+        val t = Text.query(raw).removePrefix("prosim ").removePrefix("vego ").removePrefix("vega ")
         return when {
             Regex("^(zavolej|vytoc|volej|prozvon)( mi)? \\p{L}+").containsMatchIn(t) -> "Volat neumím – VEGA nemá přístup k telefonu. Otevři aplikaci Telefon."
             Regex("^(nastav|natoc|zapni|dej mi)( mi)? budik|^budik na|^vzbud me").containsMatchIn(t) -> "Budík nastavit neumím – otevři aplikaci Hodiny. (Nic jsem nenastavil.)"
@@ -97,7 +97,7 @@ object SmallTalk {
 
     /** „zapomeň všechno“, „vymaž paměť“, „smaž celou paměť“ – celá paměť (potvrzuje se tlačítkem, ne hned). */
     fun isForgetAll(raw: String): Boolean {
-        val t = Text.fold(Text.clean(raw)).lowercase().trim().trimEnd('!', '.', '?', ' ')
+        val t = Text.query(raw)
         return Regex("^(?:prosim )?(?:zapomen|zapomenout)(?: na)? (?:vse|vsechno|uplne vsechno|vsechno co vis|vsechno o mne|celou pamet)$").matches(t) ||
             Regex("^(?:prosim )?(?:vymaz|smaz|vycisti|vyprazdni|resetuj)(?: celou| moji| mou| svoji| svou)? pamet$").matches(t)
     }

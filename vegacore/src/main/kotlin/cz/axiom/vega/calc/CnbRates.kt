@@ -65,7 +65,7 @@ object CnbRates {
      * (Rozpoznání je tady, aby šlo testovat bez Androidu; kurz stahuje telefon.)
      */
     fun query(text: String): Query? {
-        val t = cz.axiom.vega.base.Text.fold(text).lowercase().trim().trimEnd('?', '.', '!', ' ')
+        val t = cz.axiom.vega.base.Text.query(text)
             .replace("€", " eur ").replace("\$", " usd ").replace("£", " gbp ").replace(Regex("\\s+"), " ").trim()
         val cur = "(eur\\w*|usd|dolar\\w*|gbp|libr\\w*|liber|chf|frank\\w*|pln|zlot\\w*|huf|forint\\w*|jpy|jen\\w*|kc|korun\\w*|czk)"
         val m = Regex("^(?:kolik (?:je|dela|to je) |preved |prevod |spocitej |prepocitej )?(\\d[\\d ]*(?:[.,]\\d+)?)\\s*$cur\\s+(?:na|v|ve|do|je|=)\\s*$cur$").find(t)

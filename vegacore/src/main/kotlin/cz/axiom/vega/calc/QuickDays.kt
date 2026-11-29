@@ -12,7 +12,7 @@ object QuickDays {
      * jinak null. [prev] = předchozí zpráva uživatele ve stejném chatu.
      */
     fun followUp(prev: String, text: String): String? {
-        fun n(s: String) = cz.axiom.vega.base.Text.fold(cz.axiom.vega.base.Text.clean(s)).lowercase().trim().trimEnd('?', '.', '!', ' ').replace(Regex("\\s+"), " ")
+        fun n(s: String) = cz.axiom.vega.base.Text.query(s)
         val p = n(prev); val t = n(text)
         if (t.length > 30 || !t.startsWith("a ")) return null
         Regex("^a (?:kdo )?(dnes|dneska|zitra|vcera|pozitri)$").find(t)?.let { m ->

@@ -137,7 +137,7 @@ object Mem {
         "slot:vek" to Regex("^(vis,? |pamatujes si,? )?(kolik (je )?mi je( let)?|kolik je mi( let)?|kolik mam let|jak jsem stary|jak jsem stara)$"),
         "slot:partner" to Regex("^(vis,? |pamatujes si,? )?(jak se jmenuje (moje |muj )?(manzelka|zena|manzel|muz|pritelkyne|pritel|partner|partnerka)|kdo je (moje |muj )?(manzelka|zena|manzel|muz|pritelkyne|pritel|partner|partnerka))$"),
     )
-    fun askSlot(question: String): String? { val t = Text.fold(question).lowercase().trim().trimEnd('?', '.', '!', ' ').replace(Regex("\\s+"), " "); return askSlots.firstOrNull { it.second.matches(t) }?.first }
+    fun askSlot(question: String): String? { val t = Text.query(question); return askSlots.firstOrNull { it.second.matches(t) }?.first }
     /** „pamatuj si, že se jmenuju Petr“ → „Jmenuju se Petr“ (ne „Se jmenuju Petr“). */
     fun normalize(t: String): String = Regex("^(?iu)se\\s+(jmenuj[ui])\\s+(.+)$").find(t.trim())?.let { m -> "${m.groupValues[1].replaceFirstChar { it.uppercaseChar() }} se ${m.groupValues[2]}" } ?: t
     private fun slotOf(text: String): String? { val t = Text.fold(text).lowercase().trim().trimEnd('.', '!'); return slots.firstOrNull { it.second.containsMatchIn(t) }?.first }

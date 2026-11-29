@@ -6,7 +6,7 @@ import kotlin.random.Random
 /** Další rychlé odpovědi bez modelu (sobota 28. 11., D14): BMI, římská čísla, kostka / mince / náhodné číslo. Volá je Quick. */
 object QuickMore {
     fun answer(raw: String, rnd: Random = Random.Default): String? {
-        val t = Text.fold(raw).lowercase().trim().trimEnd('?', '.', '!', ' ').replace(Regex("\\s+"), " ")
+        val t = Text.query(raw)
         return clock(t) ?: travel(t) ?: bmi(t) ?: roman(raw.trim().trimEnd('?', '.', '!', ' '), t) ?: chance(t, rnd)
     }
 
