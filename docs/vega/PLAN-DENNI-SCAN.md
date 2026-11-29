@@ -16,6 +16,12 @@ skutečné chyby test, který bez opravy selže → oprava → plná sada (`:veg
 `composer`, `audit`, `robust`, `xss`) → commit + push na `claude/reverse-engineer-ai-app-o5jhyd`. Bez nálezu se
 zapíše „bez nálezu“ a co bylo prověřeno.
 
+**Kognitivní jádro (druhý pokyn uživatele 29. 11., NEJVYŠŠÍ PRIORITA denních i nočních kol):** zachovat funkční komponenty,
+zpomalit přidávání nástrojů, vývoj soustředit na vlastní inteligenci, sjednocení architektury a prokazatelnou spolehlivost.
+Kroky K1–K6 (rozhodovací tabulka → jádro v vegacore → přesun 17 rozhodovacích míst z Ops → sdílený kontext obratu → zdroj a důvod
+každého rozhodnutí → kombinace dovedností) v `docs/vega/SOUDRZNOST.md`. Každé kolo nejdřív posune další krok K, potom body
+doporučení S/T, potom rotace.
+
 **Soudržnost před funkcemi (pokyn uživatele 29. 11., platí pro denní i noční kola, má přednost před rotací):** VEGA se nesmí
 rozrůstat do dalších samostatných funkcí – největší hodnota je ve sjednocení stávajících do jednoho soudržného systému. Pravidla,
 hlavní cesty produktu, inventura překryvů a měřítka: `docs/vega/SOUDRZNOST.md`. Stručně: nová funkce jen když sloučí / nahradí

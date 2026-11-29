@@ -1,7 +1,41 @@
-# VEGA – soudržnost před funkcemi (od 29. 11. 2026, pokyn uživatele)
+# VEGA – kognitivní jádro a soudržnost před funkcemi (od 29. 11. 2026, pokyn uživatele)
 
 > „VEGA se pokouší být příliš mnoha věcmi najednou. Její největší potenciál nemusí spočívat v přidávání dalších funkcí,
 > ale ve sjednocení těch stávajících do skutečně soudržného systému.“ – platí pro všechna denní i noční kola.
+
+> Druhý pokyn (29. 11.): „Největší slabinou je absence dostatečně soudržného kognitivního jádra, které by všechny tyto schopnosti
+> spojovalo. Zachoval bych funkční komponenty, zpomalil přidávání dalších nástrojů a soustředil vývoj na vlastní inteligenci,
+> sjednocení architektury a prokazatelnou spolehlivost.“
+
+## Priorita vývoje (pořadí)
+
+1. **Kognitivní jádro** (kroky K1–K6 níže) – hlavní práce denních i nočních kol.
+2. **Prokazatelná spolehlivost** – každá změna jádra s měřením (rozhodovací tabulka, měřicí sady), žádná tichá špatná odpověď.
+3. **Sjednocení architektury a UI** – překryvy P1–P7, kopie logiky.
+4. Opravy chyb (vždy, ale na jednom společném místě). **Nové nástroje a funkce: zpomalit** – jen podle pravidla 1, nový
+   `ToolDef` jen s odůvodněním (západka počtu nástrojů).
+
+## Kognitivní jádro – stav 29. 11. a cíl
+
+**Dnes:** o zprávě bez modelu rozhoduje **17 řádků v `Ops.kt`** (počítá `cohesion.cjs`) ve třech cestách (běžný chat, dočasný chat, Bez sítě) a
+v pevném, nikde nepopsaném pořadí: útraty z výpisu → export → paměť → navazující otázka → přímý výpočet → router → kurz ČNB →
+telefonní akce → rychlé výpočty → výtah (5 větví) → rychlé výpočty znovu → malé řeči. `offline()` se volá 3×, router 2×.
+Každá schopnost je samostatný reflex; nic je nespojuje, nesdílí kontext ani neumí vysvětlit, proč odpověděla zrovna ona.
+
+**Cíl:** jedno jádro (`vegacore`), které z obratu (`text`, přílohy, předchozí otázka, poslední tabulka / příloha, režim, paměť)
+udělá jedno typované **rozhodnutí**: odpověď se zdrojem, jistotou a důvodem · nástroj · „potřebuji model“ s důvodem · doplňující
+otázka. `Ops` rozhodnutí jen vykoná a zobrazí.
+
+| Krok | Obsah | Hotovo, když |
+|---|---|---|
+| K1 | **Rozhodovací tabulka**: zlatá sada vstupů napříč schopnostmi s očekávaným „kdo odpoví“ (výpočet, kalendář, výtah, paměť, výpis, nástroj, model, doplňující otázka) – zachytí dnešní chování, aby šlo jádro bezpečně stavět | přejímací test přes `Ops` zelený na dnešním kódu |
+| K2 | **Jádro** v `vegacore`: vstup obratu → rozhodnutí; schopnosti jako pojmenované dovednosti s pořadím a podmínkou; pořadí je jedno, popsané a testované | test jádra; Ops volá jádro pro aspoň jednu cestu |
+| K3 | **Přesun větví** z `Ops` do jádra po jedné (rychlé výpočty, malé řeči, výtah, navazující otázky, paměť, výpisy, kurz) | západka rozhodovacích míst v Ops 17 → cíl 2 (zavolat jádro + vykonat) |
+| K4 | **Sdílený kontext obratu**: jedna struktura místo rozptýlených dotazů (`prevUserText`, poslední tabulka, poslední příloha, režim) – dostupná všem dovednostem | žádná dovednost si kontext nesbírá sama |
+| K5 | **Prokazatelná spolehlivost**: každé rozhodnutí nese zdroj a důvod („proč tahle dovednost“) do deníku `SelfTune`; při nejistotě doplňující otázka nebo poctivé „nevím“, nikdy tichý odhad; čísla měřicích sad (rozhodovací tabulka, router, fuzz) v každé uzávěrce | důvod viditelný v deníku i v testu |
+| K6 | **Vlastní inteligence nad jádrem** (až po K3): kombinace dovedností v jedné odpovědi (výtah z přílohy + výpočet z tabulky), navazování napříč dovednostmi, paměť jako vstup pro všechny | přejímací scénáře s kombinací 2+ dovedností |
+
+Model (cloud / vlastní server) zůstává jednou z možností rozhodnutí – jádro rozhoduje, kdy ho potřebuje a s jakým kontextem.
 
 ## Pravidla pro každé kolo
 
@@ -13,8 +47,8 @@
    společném místě (vzor: `Ops.gh()`, `Text.fold`, `Quick.withNote`), ne další `if` u jednoho volajícího.
 3. **Kolo soudržnosti** aspoň 1× dopoledne a 1× odpoledne, v noci každé čtvrté kolo: odstranit jeden překryv z inventury níže
    nebo jednu kopii logiky. Může se počítat jako povinné kolo tvrdého refaktoringu, když mění kód.
-4. **Západka `tools/ui-tests/cohesion.cjs`**: počet akcí dostupných z víc míst a počet ručních kopií normalizace textu nesmí
-   růst. Snížení = zapsat nové číslo do testu (čísla jen klesají). Zvýšení jen s odůvodněním v `PLAN-DEN.md`.
+4. **Západka `tools/ui-tests/cohesion.cjs`**: počet akcí dostupných z víc míst, ručních kopií normalizace textu,
+   rozhodovacích míst v `Ops.kt` a nástrojů (`ToolDef`) nesmí růst. Snížení = zapsat nové číslo do testu (čísla jen klesají). Zvýšení jen s odůvodněním v `PLAN-DEN.md`.
 5. **Uzávěrka dne / noci** zapíše stav měřítek (výstup `cohesion.cjs`) a co z inventury ubylo.
 
 ## Hlavní cesty (osa produktu) – pracovní hypotéza, uživatel může změnit
