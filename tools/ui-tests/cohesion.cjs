@@ -20,7 +20,7 @@ const foldCopies = (kt.match(/Text\.fold\([^)]*\)\)?\.lowercase\(\)\.trim\(\)/g)
 // kognitivní jádro (29. 11., druhý pokyn): řádky v Ops.kt, kde o zprávě rozhoduje jednotlivý reflex mimo jádro – cíl 2
 const ops = fs.readFileSync(path.join(root, 'vega/src/main/java/cz/axiom/vega/Ops.kt'), 'utf8').split('\n').filter(l => !/^\s*(\/\/|\*)/.test(l) && !/private fun /.test(l));
 // řádky, které jen předávají schopnost jádru (recall = { … memory.recall … }), nejsou rozhodnutí mimo jádro
-const decisionPoints = ops.filter(l => !/recall = \{/.test(l)).filter(l => /offline\(text\)|SmallTalk\.(answer|phoneAction|isForgetAll)|TD\.(summarize|request|followUp|isPastedText)|QuickDays\.followUp|Router\.route\(|memory\.recall\(|Statement\.spendQuery|currencyOnline\(text\)|Econ\.(isTariffQuestion|parseTariff|simpleProduct|isUnitQuestion|isUnitCorrection|isTableRequest|isInsisting)\(|vylepsi se\||\)rozšířen"|decide\(chatId|exportFollowUp\(/.test(l)).length;
+const decisionPoints = ops.filter(l => !/recall = \{/.test(l)).filter(l => /offline\(text\)|SmallTalk\.(answer|phoneAction|isForgetAll)|TD\.(summarize|request|followUp|isPastedText)|QuickDays\.followUp|Router\.route\(|memory\.recall\(|Statement\.spendQuery|currencyOnline\(text\)|Econ\.(isTariffQuestion|parseTariff|simpleProduct|isUnitQuestion|isUnitCorrection|isTableRequest|isInsisting)\(|vylepsi se\||\)rozšířen"|word\\\\p\{L\}\*\||decide\(chatId|exportFollowUp\(/.test(l)).length;
 // K4: kolikrát Ops volá jádro – každé volání s jiným (useknutým) kontextem obratu je místo, kde se jádro rozhoduje naslepo; cíl 2 (před routerem + bez modelu)
 const coreCalls = ops.filter(l => /Mind\.decide\(/.test(l)).length;
 // zpomalit nástroje: nový ToolDef jen s odůvodněním v PLAN-DEN.md

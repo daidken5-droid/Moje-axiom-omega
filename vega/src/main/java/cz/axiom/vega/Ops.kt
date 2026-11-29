@@ -815,6 +815,23 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
     fun tableCsv(v: Value.Table): ByteArray = cz.axiom.vega.core.ExcelCsv.bytes(v, csvDelimiter())
 
     /** „ulož mi to do Excelu / pošli kategorie jako CSV“ po zpracovaném výpisu v tomto chatu → soubor bez modelu. */
+    /** Vykonání rozhodnutí jádra „ulož odpověď jako dokument“: poslední textová odpověď této konverzace → DOCX / PDF. false = není co uložit (pokračuje dál). */
+    private fun saveLastAsDocument(chat: String?, pdf: Boolean): Boolean {
+        if (chat == null) return false
+        val arr = messages(chat)
+        val last = (arr.length() - 1 downTo 0).map { arr.getJSONObject(it) }.firstOrNull { it.optString("role") == "vega" && it.optString("text").isNotBlank() }
+        val body = last?.optString("text")?.let { plainOf(it) }
+        if (body != null && body.length >= 40 && last.optJSONObject("card")?.optString("type") != "file") {
+            val base = cz.axiom.vega.core.Mem.chatTitle(body.lineSequence().first()).removeSuffix("…").replace(Regex("[^\\p{L}\\p{N} ]"), "").trim().replace(' ', '-').take(40).ifBlank { "dokument" }
+            val saved = if (pdf) out.save("$base.pdf", "application/pdf", Pdf.build(context, body))
+                else out.save("$base.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", cz.axiom.vega.core.Docx.build(body, base.replace('-', ' ')))
+            reply(chat, "Uloženo: **${saved.name}** – poslední odpověď jako ${if (pdf) "PDF" else "dokument Word"}${if (saved.public != null) " (najdeš ho ve Stažené/VEGA)" else ""}.",
+                JSONObject().put("type", "file").put("name", saved.name))
+            return true
+        }
+        return false
+    }
+
     /** Vykonání rozhodnutí jádra „ulož tabulku“ (K3): uložit, zpětně ověřit počet řádků, ohlásit SKUTEČNÝ výsledek. */
     private fun saveTable(chat: String?, act: cz.axiom.vega.mind.Mind.Act, t: Value.Table, base: String) {
         val n = t.rows.size
@@ -928,7 +945,7 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
                 econ = kv.read(ek)?.let { cz.axiom.vega.core.Econ.Unit.parse(it) }?.let { cz.axiom.vega.mind.Mind.Saved(it, System.currentTimeMillis() - kv.modified(ek), sameChat = kv.read("$ek.chat") == (chatId ?: "temp")) },
                 inProject = scope != "global", canSelfUpdate = vault.has("github"))
             // jádro rozhodne (útraty z tabulky, uložit do Excelu, „proč?“, „kde bydlím?“, „a zítra?“), aplikace vykoná
-            when (val d = cz.axiom.vega.mind.Mind.decide(turn, only = setOf("vysvětlení", "výpis", "export", "paměť", "navazující otázka", "samoúprava", "rozšíření", "součin", "bod zvratu", "tarif"))) {
+            when (val d = cz.axiom.vega.mind.Mind.decide(turn, only = setOf("vysvětlení", "výpis", "export", "paměť", "navazující otázka", "samoúprava", "rozšíření", "součin", "bod zvratu", "tarif", "dokument"))) {
                 is cz.axiom.vega.mind.Mind.Answer -> { mindReply(chatId, d); return }
                 is cz.axiom.vega.mind.Mind.Act -> when (val ac = d.action) {
                     is cz.axiom.vega.mind.Mind.Action.SaveTable -> { saveTable(chatId, d, ac.table, ac.base); return }
@@ -937,6 +954,7 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
                         mindReply(chatId, cz.axiom.vega.mind.Mind.Answer(ac.text, d.skill, d.source, d.why), ac.result?.let { econCard(ac.unit, it) }); return }
                     is cz.axiom.vega.mind.Mind.Action.SelfUpdate -> { note { selftune.routed("jádro: ${d.skill} (${d.source.label})") }; rememberDecision(chatId, d.skill, d.source, d.why); selfUpdate0(chatId, ac.task, "uživatel"); return }
                     cz.axiom.vega.mind.Mind.Action.SaveExtension -> { note { selftune.routed("jádro: ${d.skill} (${d.source.label})") }; rememberDecision(chatId, d.skill, d.source, d.why); saveExtension(chatId, ws ?: throw ToolError("Není otevřený žádný projekt.")); return }
+                    is cz.axiom.vega.mind.Mind.Action.SaveDocument -> if (saveLastAsDocument(chatId, ac.pdf)) { note { selftune.routed("jádro: ${d.skill} (${d.source.label})") }; rememberDecision(chatId, d.skill, d.source, d.why); return }
                     is cz.axiom.vega.mind.Mind.Action.EconTable -> { econCsv(chatId, scope, ac.unit, ac.qtys, ws); note { selftune.routed("jádro: ${d.skill} (${d.source.label})") }; return }
                     is cz.axiom.vega.mind.Mind.Action.Remember -> { if (ac.slot == "tarif") kv.write(tk, ac.json); mindReply(chatId, cz.axiom.vega.mind.Mind.Answer(ac.text, d.skill, d.source, d.why)); return }
                 }
@@ -1829,22 +1847,6 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
             reply(chat, (if (change.isNotEmpty()) "Změna hodnocení po novém dokladu – " + change.joinToString("; ") + ".\n\n" else "") + cz.axiom.vega.core.Evidence.render(a),
                 EvidenceCards.evidenceCard(a))
             return true
-        }
-        // „ulož to do Wordu / jako PDF“ po textové odpovědi (dopis, e-mail, plán): uložit TU odpověď jako dokument (scan S37)
-        if (chat != null && Regex("(?iu)(?<!\\p{L})(ulož|uložit|exportuj|převeď|dej|udělej|vytvoř|stáhni|chci)(?!\\p{L}).{0,30}(?<!\\p{L})(word\\p{L}*|docx|pdf\\p{L}*|dokument\\p{L}*)(?!\\p{L})").containsMatchIn(text) &&
-            !Regex("(?iu)tabulk|csv|excel|výpis").containsMatchIn(text)) {
-            val arr = messages(chat)
-            val last = (arr.length() - 1 downTo 0).map { arr.getJSONObject(it) }.firstOrNull { it.optString("role") == "vega" && it.optString("text").isNotBlank() }
-            val body = last?.optString("text")?.let { plainOf(it) }
-            if (body != null && body.length >= 40 && last.optJSONObject("card")?.optString("type") != "file") {
-                val pdf = Regex("(?i)pdf").containsMatchIn(text)
-                val base = cz.axiom.vega.core.Mem.chatTitle(body.lineSequence().first()).removeSuffix("…").replace(Regex("[^\\p{L}\\p{N} ]"), "").trim().replace(' ', '-').take(40).ifBlank { "dokument" }
-                val saved = if (pdf) out.save("$base.pdf", "application/pdf", Pdf.build(context, body))
-                    else out.save("$base.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", cz.axiom.vega.core.Docx.build(body, base.replace('-', ' ')))
-                reply(chat, "Uloženo: **${saved.name}** – poslední odpověď jako ${if (pdf) "PDF" else "dokument Word"}${if (saved.public != null) " (najdeš ho ve Stažené/VEGA)" else ""}.",
-                    JSONObject().put("type", "file").put("name", saved.name))
-                return true
-            }
         }
         // export výsledku do souboru – hotovo jen podle skutečného výsledku zápisu
         if (Regex("(?iu)(?<!\\p{L})(ulož|exportuj|stáhni|vytvoř|dej mi|zkus)(?!\\p{L}).{0,40}(?<!\\p{L})(csv|excel|export|tabulk)").containsMatchIn(text) && !(ws != null && Regex("(?iu)\\.(js|kt|py|java|ts|json)(?!\\p{L})|funkc|soubor \\S+\\.").containsMatchIn(text)) && lastResultRun != null && resultInChat(chat, lastResultRun!!) &&

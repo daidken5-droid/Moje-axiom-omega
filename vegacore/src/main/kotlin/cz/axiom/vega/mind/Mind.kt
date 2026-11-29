@@ -61,6 +61,8 @@ object Mind {
         data class SelfUpdate(val task: String) : Action
         /** Uložit otevřený projekt jako rozšíření. */
         data object SaveExtension : Action
+        /** Uložit poslední textovou odpověď konverzace jako dokument Word, nebo PDF ([pdf]); bez vhodné odpovědi aplikace pokračuje dál. */
+        data class SaveDocument(val pdf: Boolean) : Action
         data class EconTable(val unit: cz.axiom.vega.core.Econ.Unit, val qtys: List<Double>) : Action
     }
     /** Jádro nerozhodlo – pokračuje dosavadní cesta v Ops (do dokončení K3). */
@@ -135,6 +137,14 @@ object Mind {
             return Act(Action.Remember("tarif", tf.json(), e.tariffAnswer(tf)), name, Source.KALKULACE,
                 if (q) "otázka roční vs. měsíční platba" else "navazuje na kalkulaci tarifu z posledních 30 minut")
         }
+    }
+
+    /** „ulož to do Wordu“, „převeď to jako PDF“ po textové odpovědi (dopis, e-mail, plán); tabulka a výpis jdou exportem tabulky. */
+    private val document = object : Skill {
+        override val name = "dokument"
+        private val cmd = Regex("(?iu)(?<!\\p{L})(ulož|uložit|exportuj|převeď|dej|udělej|vytvoř|stáhni|chci)(?!\\p{L}).{0,30}(?<!\\p{L})(word\\p{L}*|docx|pdf\\p{L}*|dokument\\p{L}*)(?!\\p{L})")
+        override fun answer(t: Turn): Decision? = if (!cmd.containsMatchIn(t.text) || Regex("(?iu)tabulk|csv|excel|výpis").containsMatchIn(t.text)) null
+            else Act(Action.SaveDocument(Regex("(?i)pdf").containsMatchIn(t.text)), name, Source.EXPORT, "pokyn uložit poslední odpověď jako dokument")
     }
 
     /** „kolik je 5 × 250 Kč“, „17 * 23“ – součin (i s měnou/kusy) rozhoduje už před routerem (dřív reflex Econ.simpleProduct v Ops.decide, bez poznámky o původu). */
@@ -271,8 +281,8 @@ object Mind {
         override fun answer(t: Turn) = if (!t.noModel) null else SmallTalk.answer(t.text, t.airgap)?.let { Answer(it, name, Source.MALE_RECI, "bez modelu: známá věta nebo otázka na VEGA") }
     }
 
-    /** Pořadí je jediné a popsané: vysvětlení (jen na „proč?“ po odpovědi jádra), výpis (jen s tabulkou z této konverzace), export výpisu (akce, vykoná aplikace), paměť (vlastní údaj má přednost), navazující otázka (jen s předchozí zprávou), samoúprava a rozšíření (akce, jen s GitHubem / v projektu), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), kurz ČNB (jen se zdrojem kurzů, před kalkulačkou), součin, bod zvratu a tarif (před routerem), pak výpočty, nakonec malé řeči (jen bez modelu). */
-    val skills: List<Skill> = listOf(explain, statement, export, memory, followUp, selfUpdate, extension, phone, digest, rate, product, breakEven, tariff, quick, smallTalk)
+    /** Pořadí je jediné a popsané: vysvětlení (jen na „proč?“ po odpovědi jádra), výpis (jen s tabulkou z této konverzace), export výpisu (akce, vykoná aplikace), paměť (vlastní údaj má přednost), navazující otázka (jen s předchozí zprávou), samoúprava a rozšíření (akce, jen s GitHubem / v projektu), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), kurz ČNB (jen se zdrojem kurzů, před kalkulačkou), součin, bod zvratu, tarif a uložení odpovědi jako dokumentu (před routerem), pak výpočty, nakonec malé řeči (jen bez modelu). */
+    val skills: List<Skill> = listOf(explain, statement, export, memory, followUp, selfUpdate, extension, phone, digest, rate, product, breakEven, tariff, document, quick, smallTalk)
 
     /** [only] = jen vybrané dovednosti (před routerem běží jen „navazující otázka“, ať se nemění směrování ostatních zpráv). */
     fun decide(t: Turn, only: Set<String>? = null): Decision {

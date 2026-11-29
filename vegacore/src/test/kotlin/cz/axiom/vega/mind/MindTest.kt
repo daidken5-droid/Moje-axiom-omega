@@ -22,7 +22,7 @@ class MindTest {
         listOf("napiš mi e-mail šéfovi", "co je CV", "Operation Prato").forEach { assertEquals(Mind.Pass, Mind.decide(Mind.Turn(it, now)), it) }
     }
 
-    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("vysvětlení", "výpis", "export", "paměť", "navazující otázka", "samoúprava", "rozšíření", "telefon", "výtah", "kurz", "součin", "bod zvratu", "tarif", "rychlé výpočty", "malé řeči"), Mind.skills.map { it.name })
+    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("vysvětlení", "výpis", "export", "paměť", "navazující otázka", "samoúprava", "rozšíření", "telefon", "výtah", "kurz", "součin", "bod zvratu", "tarif", "dokument", "rychlé výpočty", "malé řeči"), Mind.skills.map { it.name })
 
     /** K3: malé řeči jen bez modelu – s modelem „ahoj“ patří rozhovoru s modelem. */
     @Test fun smallTalkOnlyWithoutModel() {
@@ -161,5 +161,14 @@ class MindTest {
         // rozšíření jen v otevřeném projektu
         assertIs<Mind.Action.SaveExtension>((Mind.decide(Mind.Turn("ulož to jako rozšíření", now, inProject = true)) as Mind.Act).action)
         assertTrue((Mind.decide(Mind.Turn("ulož to jako rozšíření", now)) as? Mind.Act)?.skill != "rozšíření")
+    }
+
+    /** K3: „ulož to do Wordu / jako PDF“ po textové odpovědi – jádro rozhodne o akci (formát), aplikace najde odpověď a uloží (dřív reflex v Ops.decide). */
+    @Test fun saveAnswerAsDocumentIsCoreDecision() {
+        val w = assertIs<Mind.Act>(Mind.decide(Mind.Turn("ulož to do Wordu", now)))
+        assertEquals("dokument", w.skill); assertEquals(false, (w.action as Mind.Action.SaveDocument).pdf)
+        assertEquals(true, ((Mind.decide(Mind.Turn("převeď to jako PDF", now)) as Mind.Act).action as Mind.Action.SaveDocument).pdf)
+        // tabulka / výpis jdou exportem tabulky, ne dokumentem
+        for (q in listOf("ulož tabulku do pdf", "dej mi výpis do wordu")) assertTrue((Mind.decide(Mind.Turn(q, now)) as? Mind.Act)?.skill != "dokument", q)
     }
 }
