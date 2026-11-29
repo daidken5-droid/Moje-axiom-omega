@@ -84,3 +84,17 @@ Kód (už sjednoceno tento týden): kontrola Bez sítě u GitHubu (`Ops.gh`), po
 podmínka „bez modelu“ (`Engines.available`, `Ops.offlineOnly`), předchozí otázka (`Ops.prevUserText`), hlášky Bez sítě
 (`AirgapText`), mezery a neviditelné znaky (`Text.fold`, `Text.clean`). Zbývalo: 18 ručních kopií
 `Text.fold(…).lowercase().trim()` v různých modulech (cíl: jedna funkce pro „dotaz k porozumění“) – 29. 11. odpoledne `Text.query`, zbývá 10 kopií s odlišným významem.
+
+## Stav měřítek – uzávěrka 29. 11. (20:02)
+
+| Měřítko (`cohesion.cjs`) | ráno 29. 11. | večer 29. 11. | cíl |
+|---|---|---|---|
+| akce dostupné z víc míst | 6 | 5 (P6 hotovo) | ↓ |
+| přepínač Bez sítě | 2 | 2 | 1 (P5) |
+| ruční kopie normalizace textu | 18 | 10 (`Text.query`) | ↓ |
+| rozhodovací místa v Ops mimo jádro | 17 | 3 | 2 |
+| volání jádra v Ops | – | 2 | 2 ✔ |
+| nástroje (`ToolDef`) | 18 | 18 | neroste |
+
+Z inventury ubylo: P6. Zbývá P1–P5, P7. Kroky jádra: K1 ✔, K2 ✔, K3 téměř (zbývá zbytek `decide` a router), K4 ✔ pro hlavní cesty,
+K5 začato (důvod v deníku a na „proč?“), K6 nezačato.

@@ -470,3 +470,39 @@ T2 metrika routeru 47 / 16 / 9 bez chyby.
 Nálezy sondy pro další kroky: (1) deník u výpočtu, kalendáře, výtahu i malých řečí zapisuje stejné „záměr:Talk“ – důvod
 rozhodnutí se ztrácí (K5); (2) **chyba kontextu** – „udělej z toho tlačítko“ v NOVÉM chatu nabídlo tlačítko z hledání v jiném chatu
 (výsledek poslední práce je globální, ne v rámci konverzace) – K4, oprava v příštím kole s vlastním testem.
+
+### Kognitivní jádro – odpoledne a večer (K2–K5)
+Jádro `Mind` (vegacore) teď rozhoduje o všech odpovědích bez modelu: 11 dovedností v jediném popsaném pořadí (vysvětlení → výpis → export →
+paměť → navazující otázka → telefon → výtah → kurz ČNB → součin → rychlé výpočty → malé řeči), každé rozhodnutí nese dovednost, zdroj
+a důvod (deník „jádro: dovednost (zdroj)“, na „proč?“ to VEGA řekne). Nový typ rozhodnutí `Act`: jádro rozhodne o akci (uložit tabulku),
+aplikace vykoná a ohlásí skutečný výsledek. Ops volá jádro už jen na 2 místech (před routerem jedno volání se sdíleným kontextem obratu –
+tabulka, předchozí zpráva, paměť, poslední rozhodnutí; v cestě rozhovoru jedna funkce `Ops.coreAnswer` pro hlavní i dočasný chat).
+
+### Uzávěrka dne 29. 11. 2026 (20:02)
+Testy na konci dne: Kotlin **556/0** (ráno 530), UI testy **6/6** (composer, paths, cohesion, audit, robust, xss; ráno 4). CI: běhy #320–#350,
+**1 červený: #344** (moje chyba – commit K3 s nespuštěným dokumentačním testem; oprava hned v #345 a příčina odstraněna: Gradle spouští
+`DocsRealityTest` i při změně jen dokumentace). #340/#341 zrušené (předběhl je novější push). 36 commitů.
+
+| Kolo | Změna / skutečný nález | Test |
+|---|---|---|
+| N1–N13 | dokumentace vs. skutečnost (viz týdenní souhrn): slib Bez sítě porušovaly 2 akce samoúprav (pojistka `Ops.gh`), README a :core, checklist s neexistujícími hláškami, IR na každém telefonu, ZIP toast, AUTONOMIE.md | DocsRealityTest, OpsAirgapGitHubTest, paths.cjs |
+| P1–P5 | PHONE-CHECKLIST (9 scénářů), týdenní souhrn, UI logika v CI, pravidla soudržnosti a kognitivního jádra | composer.cjs, paths.cjs, cohesion.cjs v CI |
+| K1 | rozhodovací tabulka 28 vstupů × 14 kategorií | DecisionTableTest |
+| K4 | **chyba kontextu**: „udělej z toho tlačítko“ v novém chatu použilo výsledek z jiného chatu | OpsRunScopeTest |
+| K2, K3 | jádro + přesun větví: malé řeči, navazující otázky, výtah, paměť, výpis, kurz ČNB, export, součin | MindTest, OpsMind*Test |
+| K5 | „proč?“ – dovednost, zdroj a důvod předchozí odpovědi | OpsMindWhyTest |
+| K4 večer | **dočasný chat posílal přesné výpočty modelu** (hlavní chat počítal přesně) → společná `coreAnswer`; **hlavní chat dával u součinu holé „391“** bez poznámky o původu → dovednost „součin“ | OpsModelTest.tempChatUsesSameCoreAsMainChat |
+| P6 | „Dočasný chat“ i v okně „Kdo odpovídá“ → jen menu | cohesion.cjs |
+| refaktoring | `Text.query` místo 9 ručních kopií normalizace | TextQueryTest |
+
+Soudržnost ráno × večer (`cohesion.cjs`): akce z víc míst 6 → **5**, přepínač Bez sítě 2 → 2, ruční kopie normalizace 18 → **10**,
+rozhodovací místa v Ops 17 → **3** (cíl 2), volání jádra v Ops – (nová západka) → **2** (cíl splněn), nástroje 18 → 18 (žádný nový).
+
+Poslední APK dne: `VEGA-a4506a6.apk` (release arm64-v8a, podpis CN=AVIOR CI), 39 983 466 B,
+SHA-256 `dc5df2fdef6ffc7574f0a0357d35c8e0fdbca5e624c95de6a898948a25e31240` (CI #350, shodné se SHA256SUMS.txt v artefaktu).
+
+Telefon: **NEOVĚŘENO** – nic z dneška neprošlo skutečným telefonem. Hlavně ověřit: „proč?“ po výpočtu, „100 eur na koruny“ (online i Bez sítě),
+„ulož pohyby do Excelu“ po výpisu (soubor ve Stažené/VEGA), dočasný chat „kolik je 17 * 23“ (přesně, bez modelu), IR řádek jen na telefonu s IR.
+
+Návrhy (soudržnost) místo funkcí: (1) zbytek `Ops.decide` (bod zvratu, tarif, důkazy) jako dovednosti jádra s akcemi `Act` – stav kalkulace
+v obratu, ne v kv; (2) router jako poslední dovednost jádra (cíl „rozhodovací místa 2“); (3) P5 – jeden přepínač Bez sítě, druhé místo jen odkaz.
