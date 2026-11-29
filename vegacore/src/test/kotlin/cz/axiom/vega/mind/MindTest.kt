@@ -22,7 +22,7 @@ class MindTest {
         listOf("napiš mi e-mail šéfovi", "co je CV", "Operation Prato").forEach { assertEquals(Mind.Pass, Mind.decide(Mind.Turn(it, now)), it) }
     }
 
-    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("vysvětlení", "výpis", "export", "paměť", "navazující otázka", "telefon", "výtah", "kurz", "tarif", "součin", "rychlé výpočty", "malé řeči"), Mind.skills.map { it.name })
+    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("vysvětlení", "výpis", "export", "paměť", "navazující otázka", "telefon", "výtah", "kurz", "součin", "bod zvratu", "tarif", "rychlé výpočty", "malé řeči"), Mind.skills.map { it.name })
 
     /** K3: malé řeči jen bez modelu – s modelem „ahoj“ patří rozhovoru s modelem. */
     @Test fun smallTalkOnlyWithoutModel() {
@@ -123,5 +123,25 @@ class MindTest {
         assertTrue((b.action as Mind.Action.Remember).text.startsWith("Roční tarif vychází levněji"))
         // za dvě hodiny už „jak vrátit zboží za 300 Kč?“ není dotaz na tarif
         assertTrue((Mind.decide(Mind.Turn("Jak vrátit zboží za 300 Kč?", now, tariff = Mind.Saved(saved, ageMs = 2 * 3_600_000L))) as? Mind.Act)?.skill != "tarif")
+    }
+
+    /** K3: bod zvratu / zisk z kusů rozhoduje jádro (dřív 4 větve v Ops.decide); uložená kalkulace platí jen ve stejné konverzaci nebo čerstvě. */
+    @Test fun breakEvenDecidedByCoreWithSavedContext() {
+        val a = assertIs<Mind.Act>(Mind.decide(Mind.Turn("cena 250, náklad na kus 150, fixní náklady 8000, 60 kusů", now)))
+        assertEquals("bod zvratu", a.skill); assertEquals(Mind.Source.KALKULACE, a.source)
+        val c = a.action as Mind.Action.EconCalc
+        assertEquals(Mind.Save.FULL, c.save); assertTrue(c.result != null && c.text == c.result!!.text)
+        // oprava ve stejné konverzaci i po dni: „Přepočteno s opravou (fixní náklady 8 000 → 7 000)“
+        val same = Mind.Saved(c.unit, ageMs = 24 * 3_600_000L, sameChat = true)
+        val fix = (Mind.decide(Mind.Turn("Spletl jsem se, fixní náklady jsou jen 7 000 Kč.", now, econ = same)) as Mind.Act).action as Mind.Action.EconCalc
+        assertTrue(fix.text.startsWith("Přepočteno s opravou (fixní náklady 8 000 → 7 000)"), fix.text)
+        // stará kalkulace z jiné konverzace se neopravuje
+        val other = Mind.Saved(c.unit, ageMs = 24 * 3_600_000L, sameChat = false)
+        assertTrue((Mind.decide(Mind.Turn("Spletl jsem se, fixní náklady jsou jen 7 000 Kč.", now, econ = other)) as? Mind.Act)?.skill != "bod zvratu")
+        // tabulka zisku pro počty kusů = akce, kterou vykoná aplikace
+        assertIs<Mind.Action.EconTable>((Mind.decide(Mind.Turn("udělej mi tabulku pro 50, 100 a 200 kusů", now, econ = same)) as Mind.Act).action)
+        // neúplné zadání: uloží se jen to, co je, a jádro řekne, co chybí
+        val part = (Mind.decide(Mind.Turn("cena 250 Kč za kus, kolik musím prodat kusů?", now)) as? Mind.Act)?.action as? Mind.Action.EconCalc
+        if (part != null) { assertEquals(Mind.Save.PARTIAL, part.save); assertTrue(part.text.startsWith("Chybí mi"), part.text) }
     }
 }

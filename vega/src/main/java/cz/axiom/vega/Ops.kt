@@ -921,15 +921,21 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
         // K4: JEDNO volání jádra před routerem se sdíleným kontextem obratu – tabulka výpisu, předchozí zpráva, paměť, poslední rozhodnutí.
         // Dřív dvě volání, každé s useknutým kontextem (výpis/export bez paměti, paměť/navazování bez tabulky).
         if (msgAtt.isEmpty()) {
-            val tk = tariffKey(scopeOf(ws))
+            val scope = scopeOf(ws); val tk = tariffKey(scope); val ek = econKey(scope)
             val turn = cz.axiom.vega.mind.Mind.Turn(text, prev = chatId?.let { prevUserText(it) }, table = lastTable,
                 recall = { q -> memory.recall(q, ws?.let { "project:${it.root.name}" }) }, last = lastCore,
-                tariff = kv.read(tk)?.let { cz.axiom.vega.core.Econ.Tariff.parse(it) }?.let { cz.axiom.vega.mind.Mind.Saved(it, System.currentTimeMillis() - kv.modified(tk)) })
+                tariff = kv.read(tk)?.let { cz.axiom.vega.core.Econ.Tariff.parse(it) }?.let { cz.axiom.vega.mind.Mind.Saved(it, System.currentTimeMillis() - kv.modified(tk)) },
+                econ = kv.read(ek)?.let { cz.axiom.vega.core.Econ.Unit.parse(it) }?.let { cz.axiom.vega.mind.Mind.Saved(it, System.currentTimeMillis() - kv.modified(ek), sameChat = kv.read("$ek.chat") == (chatId ?: "temp")) },
+                inProject = scope != "global")
             // jádro rozhodne (útraty z tabulky, uložit do Excelu, „proč?“, „kde bydlím?“, „a zítra?“), aplikace vykoná
-            when (val d = cz.axiom.vega.mind.Mind.decide(turn, only = setOf("vysvětlení", "výpis", "export", "paměť", "navazující otázka", "tarif", "součin"))) {
+            when (val d = cz.axiom.vega.mind.Mind.decide(turn, only = setOf("vysvětlení", "výpis", "export", "paměť", "navazující otázka", "součin", "bod zvratu", "tarif"))) {
                 is cz.axiom.vega.mind.Mind.Answer -> { mindReply(chatId, d); return }
                 is cz.axiom.vega.mind.Mind.Act -> when (val ac = d.action) {
                     is cz.axiom.vega.mind.Mind.Action.SaveTable -> { saveTable(chatId, d, ac.table, ac.base); return }
+                    is cz.axiom.vega.mind.Mind.Action.EconCalc -> {
+                        when (ac.save) { cz.axiom.vega.mind.Mind.Save.FULL -> saveEcon(scope, ac.unit, chatId); cz.axiom.vega.mind.Mind.Save.PARTIAL -> kv.write(ek, ac.unit.json()); cz.axiom.vega.mind.Mind.Save.NONE -> {} }
+                        mindReply(chatId, cz.axiom.vega.mind.Mind.Answer(ac.text, d.skill, d.source, d.why), ac.result?.let { econCard(ac.unit, it) }); return }
+                    is cz.axiom.vega.mind.Mind.Action.EconTable -> { econCsv(chatId, scope, ac.unit, ac.qtys, ws); note { selftune.routed("jádro: ${d.skill} (${d.source.label})") }; return }
                     is cz.axiom.vega.mind.Mind.Action.Remember -> { if (ac.slot == "tarif") kv.write(tk, ac.json); mindReply(chatId, cz.axiom.vega.mind.Mind.Answer(ac.text, d.skill, d.source, d.why)); return }
                 }
                 cz.axiom.vega.mind.Mind.Pass -> {}
@@ -1806,29 +1812,6 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
             val task = text.substring(m.range.last + 1).trim().ifBlank { throw ToolError("Napiš, co mám na sobě změnit – třeba „vylepši se: tlačítko Odeslat ať je větší“.") }
             selfUpdate0(chat, task, "uživatel"); return true
         }
-        // bod zvratu
-        // uložená kalkulace platí pro navázání („a kdyby cena byla 150?“, „ne, fixní jsou 5 000“) jen ve STEJNÉ konverzaci nebo čerstvě
-        // (dřív: za týden v jiném chatu „ne, vlastně 2 lístky za 300“ → „Přepočteno s opravou“ staré kalkulace)
-        val econ = kv.read(econKey(scope))?.takeIf { kv.read(econKey(scope) + ".chat") == (chat ?: "temp") || System.currentTimeMillis() - kv.modified(econKey(scope)) < 30 * 60_000L }
-            ?.let { cz.axiom.vega.core.Econ.Unit.parse(it) }
-        if (cz.axiom.vega.core.Econ.isUnitQuestion(text) && !(econ != null && cz.axiom.vega.core.Econ.isUnitCorrection(text) && cz.axiom.vega.core.Econ.parseUnit(text).let { listOfNotNull(it.price, it.variable, it.fixed).size < 2 })) {
-            val u0 = cz.axiom.vega.core.Econ.parseUnit(text)
-            // „a kdyby cena byla 150?“ s uloženou kalkulací: doplnit chybějící údaje z ní (a nikdy ji nepřepsat neúplnými daty)
-            val u = if (cz.axiom.vega.core.Econ.unitAnswer(u0) == null && econ != null) econ.merge(u0) else u0
-            val res = cz.axiom.vega.core.Econ.unitAnswer(u, cz.axiom.vega.core.Econ.claim(text)) ?: run { reply(chat, "Chybí mi ${listOfNotNull("cena".takeIf { u.price == null }, "variabilní náklad na kus".takeIf { u.variable == null }, "fixní náklady".takeIf { u.fixed == null }).joinToString(" a ")} – napiš ${if (u.price == null && u.variable == null) "je" else "ho"} a spočítám zisk i bod zvratu."); kv.write(econKey(scope), u.json()); return true }
-            saveEcon(scope, u, chat); reply(chat, res.text, econCard(u, res)); return true
-        }
-        if (econ != null) {
-            if (cz.axiom.vega.core.Econ.isTableRequest(text)) { econCsv(chat, scope, econ, cz.axiom.vega.core.Econ.qtyList(text), ws); return true }
-            if (cz.axiom.vega.core.Econ.isUnitCorrection(text)) {
-                val u = econ.merge(cz.axiom.vega.core.Econ.parseUnit(text)); saveEcon(scope, u, chat)
-                val res = cz.axiom.vega.core.Econ.unitAnswer(u) ?: run { reply(chat, "Uloženo; ještě chybí údaj pro výpočet."); return true }
-                reply(chat, "Přepočteno s opravou (${diffUnit(econ, u)}${if (scope != "global") ", platí pro tento projekt" else ""}). " + res.text, econCard(u, res)); return true
-            }
-            if (cz.axiom.vega.core.Econ.isInsisting(text) && cz.axiom.vega.core.Econ.claim(text) != 0 || cz.axiom.vega.core.Econ.isInsisting(text) && Regex("(?iu)plus|zisk|vyděl|ztrát").containsMatchIn(text)) {
-                cz.axiom.vega.core.Econ.unitAnswer(econ, cz.axiom.vega.core.Econ.claim(text).takeIf { it != 0 } ?: 1, insisting = true)?.let { reply(chat, it.text, econCard(econ, it)); return true }
-            }
-        }
         // důkazy: ≥ 2 texty a otázka na pravdivost, nebo další doklad k rozpracovanému hodnocení
         val ev = kv.read(evidenceKey(chat))?.let { runCatching { JSONArray(it) }.getOrNull() }
         val blocks = text.split(Regex("\\n-{3,}\\n")).drop(1).filter { it.isNotBlank() }
@@ -1997,9 +1980,6 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
         (memory.remember("Kalkulace: cena ${u.price?.let { cz.axiom.vega.core.Econ.kc(it) } ?: "?"}, variabilní náklad ${u.variable?.let { cz.axiom.vega.core.Econ.kc(it) } ?: "?"} na kus, fixní náklady ${u.fixed?.let { cz.axiom.vega.core.Econ.kc(it) } ?: "?"}",
             scope, if (scope == "global") Mem.Kind.PREFERENCE else Mem.Kind.PROJECT_FACT) as? Mem.Outcome.Saved)?.let { kv.write(econKey(scope) + ".mem", it.entry.id) }
     }
-    private fun diffUnit(a: cz.axiom.vega.core.Econ.Unit, b: cz.axiom.vega.core.Econ.Unit) = listOfNotNull(
-        ("cena" to (a.price to b.price)), ("variabilní náklad" to (a.variable to b.variable)), ("fixní náklady" to (a.fixed to b.fixed)), ("kusy" to (a.qty to b.qty)))
-        .filter { it.second.first != it.second.second }.joinToString(", ") { (k, v) -> "$k ${v.first?.let { cz.axiom.vega.core.Econ.plainKc(it) } ?: "?"} → ${v.second?.let { cz.axiom.vega.core.Econ.plainKc(it) } ?: "?"}" }
     private fun econCard(u: cz.axiom.vega.core.Econ.Unit, r: cz.axiom.vega.core.Econ.UnitResult) = JSONObject().put("type", "econ").put("price", u.price).put("variable", u.variable).put("fixed", u.fixed).put("qty", u.qty ?: JSONObject.NULL)
         .put("profit", if (r.profit.isNaN()) JSONObject.NULL else r.profit).put("breakEven", r.breakEven ?: JSONObject.NULL)
 

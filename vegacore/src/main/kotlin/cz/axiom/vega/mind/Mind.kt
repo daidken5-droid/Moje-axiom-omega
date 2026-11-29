@@ -28,9 +28,15 @@ object Mind {
                     /** Kurzovní lístek ČNB jako schopnost obratu (stahuje aplikace, líně – jen když jde o převod měn); null = bez zdroje kurzů. */
                     val rates: (() -> cz.axiom.vega.calc.CnbRates.Table?)? = null,
                     /** Uložená kalkulace tarifu (roční vs. měsíční) s věkem – navázat jen na čerstvou („a když jde vrátit?“). */
-                    val tariff: Saved<cz.axiom.vega.core.Econ.Tariff>? = null)
+                    val tariff: Saved<cz.axiom.vega.core.Econ.Tariff>? = null,
+                    /** Uložená kalkulace zisku / bodu zvratu – navázat jen ve stejné konverzaci nebo čerstvě (30 min). */
+                    val econ: Saved<cz.axiom.vega.core.Econ.Unit>? = null,
+                    /** Obrat patří otevřenému projektu (kalkulace platí pro projekt, ne globálně). */
+                    val inProject: Boolean = false)
     /** Stav uložený aplikací (kalkulace) a jak je starý – jádro samo rozhodne, zda na něj ještě navázat. */
-    data class Saved<T>(val value: T, val ageMs: Long)
+    data class Saved<T>(val value: T, val ageMs: Long, val sameChat: Boolean = false)
+    /** Jak aplikace uloží kalkulaci: NONE = nic, PARTIAL = jen údaje (bez zrcadla v paměti), FULL = údaje + konverzace + zrcadlo v Paměti. */
+    enum class Save { NONE, PARTIAL, FULL }
     class Attachment(val name: String, val text: () -> String?)
 
     /** Odkud odpověď pochází – uživatel i deník vidí, proč VEGA odpověděla zrovna takhle. */
@@ -46,6 +52,10 @@ object Mind {
         data class SaveTable(val table: cz.axiom.vega.core.Value.Table, val base: String) : Action
         /** Uložit stav [json] do přihrádky [slot] (např. „tarif“ pro navázání) a ukázat [text]. */
         data class Remember(val slot: String, val json: String, val text: String) : Action
+        /** Kalkulace zisku: ukázat [text] (a kartu z [result]), uložit [unit] podle [save]. */
+        data class EconCalc(val unit: cz.axiom.vega.core.Econ.Unit, val result: cz.axiom.vega.core.Econ.UnitResult?, val text: String, val save: Save) : Action
+        /** Tabulka zisku pro počty kusů [qtys] z uložené kalkulace (CSV, ověřené zpětným čtením). */
+        data class EconTable(val unit: cz.axiom.vega.core.Econ.Unit, val qtys: List<Double>) : Action
     }
     /** Jádro nerozhodlo – pokračuje dosavadní cesta v Ops (do dokončení K3). */
     data object Pass : Decision
@@ -67,6 +77,40 @@ object Mind {
             val src = when { a.contains(NameDays.SOURCE) || a.contains("den volna") || a.contains("státní svátek") -> Source.KALENDAR
                 text.contains("náhodně v telefonu") -> Source.NAHODA; else -> Source.VYPOCET }
             return Answer(text, name, src, "přesná odpověď vlastním kódem, bez modelu")
+        }
+    }
+
+    /** „cena 250, náklad na kus 150, fixní 8000, 60 kusů“, opravy („spletl jsem se, fixní jsou 7 000“), trvání na svém, tabulka pro počty kusů. */
+    private val breakEven = object : Skill {
+        override val name = "bod zvratu"
+        private val FRESH_MS = 30 * 60_000L
+        private fun act(a: Action, why: String) = Act(a, name, Source.KALKULACE, why)
+        private fun diff(a: cz.axiom.vega.core.Econ.Unit, b: cz.axiom.vega.core.Econ.Unit) = listOf(
+            "cena" to (a.price to b.price), "variabilní náklad" to (a.variable to b.variable), "fixní náklady" to (a.fixed to b.fixed), "kusy" to (a.qty to b.qty))
+            .filter { it.second.first != it.second.second }
+            .joinToString(", ") { (k, v) -> "$k ${v.first?.let { cz.axiom.vega.core.Econ.plainKc(it) } ?: "?"} → ${v.second?.let { cz.axiom.vega.core.Econ.plainKc(it) } ?: "?"}" }
+        override fun answer(t: Turn): Decision? {
+            val e = cz.axiom.vega.core.Econ
+            // uložená kalkulace platí jen ve STEJNÉ konverzaci nebo čerstvě (dřív: za týden v jiném chatu „ne, vlastně 2 lístky za 300“ → oprava staré kalkulace)
+            val econ = t.econ?.takeIf { it.sameChat || it.ageMs < FRESH_MS }?.value
+            if (e.isUnitQuestion(t.text) && !(econ != null && e.isUnitCorrection(t.text) && e.parseUnit(t.text).let { listOfNotNull(it.price, it.variable, it.fixed).size < 2 })) {
+                val u0 = e.parseUnit(t.text)
+                // „a kdyby cena byla 150?“ s uloženou kalkulací: doplnit chybějící údaje z ní (a nikdy ji nepřepsat neúplnými daty)
+                val u = if (e.unitAnswer(u0) == null && econ != null) econ.merge(u0) else u0
+                val res = e.unitAnswer(u, e.claim(t.text))
+                    ?: return act(Action.EconCalc(u, null, "Chybí mi ${listOfNotNull("cena".takeIf { u.price == null }, "variabilní náklad na kus".takeIf { u.variable == null }, "fixní náklady".takeIf { u.fixed == null }).joinToString(" a ")} – napiš ${if (u.price == null && u.variable == null) "je" else "ho"} a spočítám zisk i bod zvratu.", Save.PARTIAL), "výpočet zisku – chybí údaj")
+                return act(Action.EconCalc(u, res, res.text, Save.FULL), "otázka na zisk / bod zvratu s cenou a náklady")
+            }
+            if (econ == null) return null
+            if (e.isTableRequest(t.text)) return act(Action.EconTable(econ, e.qtyList(t.text)), "tabulka zisku pro počty kusů z uložené kalkulace")
+            if (e.isUnitCorrection(t.text)) {
+                val u = econ.merge(e.parseUnit(t.text))
+                val text = e.unitAnswer(u)?.let { "Přepočteno s opravou (${diff(econ, u)}${if (t.inProject) ", platí pro tento projekt" else ""}). " + it.text } ?: "Uloženo; ještě chybí údaj pro výpočet."
+                return act(Action.EconCalc(u, e.unitAnswer(u), text, Save.FULL), "oprava údaje uložené kalkulace")
+            }
+            if (e.isInsisting(t.text) && e.claim(t.text) != 0 || e.isInsisting(t.text) && Regex("(?iu)plus|zisk|vyděl|ztrát").containsMatchIn(t.text))
+                e.unitAnswer(econ, e.claim(t.text).takeIf { it != 0 } ?: 1, insisting = true)?.let { return act(Action.EconCalc(econ, it, it.text, Save.NONE), "trvání na svém bez nových údajů – závěr se nemění") }
+            return null
         }
     }
 
@@ -196,8 +240,8 @@ object Mind {
         override fun answer(t: Turn) = if (!t.noModel) null else SmallTalk.answer(t.text, t.airgap)?.let { Answer(it, name, Source.MALE_RECI, "bez modelu: známá věta nebo otázka na VEGA") }
     }
 
-    /** Pořadí je jediné a popsané: vysvětlení (jen na „proč?“ po odpovědi jádra), výpis (jen s tabulkou z této konverzace), export výpisu (akce, vykoná aplikace), paměť (vlastní údaj má přednost), navazující otázka (jen s předchozí zprávou), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), kurz ČNB (jen se zdrojem kurzů, před kalkulačkou), tarif a součin (před routerem), pak výpočty, nakonec malé řeči (jen bez modelu). */
-    val skills: List<Skill> = listOf(explain, statement, export, memory, followUp, phone, digest, rate, tariff, product, quick, smallTalk)
+    /** Pořadí je jediné a popsané: vysvětlení (jen na „proč?“ po odpovědi jádra), výpis (jen s tabulkou z této konverzace), export výpisu (akce, vykoná aplikace), paměť (vlastní údaj má přednost), navazující otázka (jen s předchozí zprávou), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), kurz ČNB (jen se zdrojem kurzů, před kalkulačkou), součin, bod zvratu a tarif (před routerem), pak výpočty, nakonec malé řeči (jen bez modelu). */
+    val skills: List<Skill> = listOf(explain, statement, export, memory, followUp, phone, digest, rate, product, breakEven, tariff, quick, smallTalk)
 
     /** [only] = jen vybrané dovednosti (před routerem běží jen „navazující otázka“, ať se nemění směrování ostatních zpráv). */
     fun decide(t: Turn, only: Set<String>? = null): Decision {
