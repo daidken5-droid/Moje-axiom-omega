@@ -14,6 +14,16 @@ for (const f of files) {
     for (const s of segs) if (!ui.includes(s.toLowerCase())) bad.push(`${path.basename(f)}: „Nastavení › ${segs.join(' › ')}“ – v UI chybí „${s}“`);
   }
 }
+// neděle 29. 11.: i cesty přes menu („menu ☰ vlevo nahoře → „＋ Nová konverzace““, „⋯ → Smazat“) – cíl musí být popisek v UI
+const menu = [];
+for (const f of files) {
+  const src = fs.readFileSync(f, 'utf8').split('\n').filter(l => !/^\s*(\/\/|\*|\/\*\*)/.test(l)).join('\n');
+  for (const m of src.matchAll(/(?:menu ☰|názvu klepni na ⋯)[^→"\n]{0,40}→\s*„?([^“".)\n–→\\]+)/g)) { // jen menu VEGA (ne návody k cizím aplikacím, např. bance)
+    const target = m[1].replace(/[„“]/g, '').trim().split(/\s+a\s+/)[0]; menu.push(target);
+    if (target && !ui.includes(target.toLowerCase())) bad.push(`${path.basename(f)}: „…→ ${target}“ – v UI chybí`);
+  }
+}
+assert.ok(menu.length >= 3, `našel jsem jen ${menu.length} cest přes menu`);
 assert.ok(seen.length >= 8, `našel jsem jen ${seen.length} cest – změnil se tvar hlášek?`);
 assert.deepEqual(bad, [], bad.join('\n'));
-console.log(`${seen.length} cest „Nastavení › …“ z hlášek existuje v UI.`);
+console.log(`${seen.length} cest „Nastavení › …“ a ${menu.length} cest přes menu (☰, ⋯) z hlášek existuje v UI.`);
