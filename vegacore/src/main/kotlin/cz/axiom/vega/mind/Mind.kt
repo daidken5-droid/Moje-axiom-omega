@@ -22,11 +22,13 @@ object Mind {
                     /** Paměť uživatele jako schopnost obratu (instance žije v aplikaci): otázka → odpověď z uloženého údaje, nebo null. */
                     val recall: ((String) -> String?)? = null,
                     /** Tabulka posledního výsledku TÉTO konverzace (zpracovaný výpis) – pro „kolik jsem utratil za jídlo?“. */
-                    val table: cz.axiom.vega.core.Value.Table? = null)
+                    val table: cz.axiom.vega.core.Value.Table? = null,
+                    /** Předchozí rozhodnutí jádra v TÉTO konverzaci (K5) – na „proč?“ ho VEGA vysvětlí. */
+                    val last: Answer? = null)
     class Attachment(val name: String, val text: () -> String?)
 
     /** Odkud odpověď pochází – uživatel i deník vidí, proč VEGA odpověděla zrovna takhle. */
-    enum class Source(val label: String) { VYPOCET("výpočet"), KALENDAR("kalendář"), NAHODA("náhoda"), RADA("rada – akce mimo VEGA"), MALE_RECI("malé řeči a otázky na VEGA"), VYTAH("výtah z textu"), PAMET("paměť – uložený údaj"), VYPIS("výpis z banky") }
+    enum class Source(val label: String) { VYPOCET("výpočet"), KALENDAR("kalendář"), NAHODA("náhoda"), RADA("rada – akce mimo VEGA"), MALE_RECI("malé řeči a otázky na VEGA"), VYTAH("výtah z textu"), PAMET("paměť – uložený údaj"), VYPIS("výpis z banky"), VYSVETLENI("vysvětlení předchozí odpovědi") }
 
     sealed interface Decision
     /** Odpověď bez modelu: [text] k zobrazení (i s poznámkou o původu), [skill] kdo odpověděl, [why] proč právě on. */
@@ -51,6 +53,19 @@ object Mind {
             val src = when { a.contains(NameDays.SOURCE) || a.contains("den volna") || a.contains("státní svátek") -> Source.KALENDAR
                 text.contains("náhodně v telefonu") -> Source.NAHODA; else -> Source.VYPOCET }
             return Answer(text, name, src, "přesná odpověď vlastním kódem, bez modelu")
+        }
+    }
+
+    /** „proč?“, „jak jsi na to přišel?“, „odkud to víš?“ hned po odpovědi jádra – kdo odpověděl, z jakého zdroje a proč (K5). */
+    private val explain = object : Skill {
+        override val name = "vysvětlení"
+        private val ask = Regex("^(a )?(proc|proc to|proc zrovna tohle|jak jsi na to prisel|jak jsi na to prisla|jak jsi to spocital|odkud to vis|z ceho to mas|z ceho vychazis|jak to vis)$")
+        override fun answer(t: Turn): Answer? {
+            val l = t.last ?: return null
+            val q = cz.axiom.vega.base.Text.fold(cz.axiom.vega.base.Text.clean(t.text)).lowercase().trim().trimEnd('?', '!', '.', ' ')
+            if (!ask.matches(q)) return null
+            return Answer("Odpověděla dovednost „${l.skill}“ (zdroj: ${l.source.label}) – ${l.why}. Žádný jazykový model, nic se nedomýšlelo; " +
+                "když si nejsem jistá, neodpovím nebo se zeptám.", name, Source.VYSVETLENI, "dotaz na původ předchozí odpovědi")
         }
     }
 
@@ -105,8 +120,8 @@ object Mind {
         override fun answer(t: Turn) = if (!t.noModel) null else SmallTalk.answer(t.text, t.airgap)?.let { Answer(it, name, Source.MALE_RECI, "bez modelu: známá věta nebo otázka na VEGA") }
     }
 
-    /** Pořadí je jediné a popsané: výpis (jen s tabulkou z této konverzace), paměť (vlastní údaj má přednost), navazující otázka (jen s předchozí zprávou), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), pak výpočty, nakonec malé řeči (jen bez modelu). */
-    val skills: List<Skill> = listOf(statement, memory, followUp, phone, digest, quick, smallTalk)
+    /** Pořadí je jediné a popsané: vysvětlení (jen na „proč?“ po odpovědi jádra), výpis (jen s tabulkou z této konverzace), paměť (vlastní údaj má přednost), navazující otázka (jen s předchozí zprávou), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), pak výpočty, nakonec malé řeči (jen bez modelu). */
+    val skills: List<Skill> = listOf(explain, statement, memory, followUp, phone, digest, quick, smallTalk)
 
     /** [only] = jen vybrané dovednosti (před routerem běží jen „navazující otázka“, ať se nemění směrování ostatních zpráv). */
     fun decide(t: Turn, only: Set<String>? = null): Decision {

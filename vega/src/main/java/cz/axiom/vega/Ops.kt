@@ -919,6 +919,8 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
         lastUserText = text; activeChat = chatId
         val followUp = if (!again && chatId != null) runCatching { selftune.userTurn(text) }.getOrNull() else null
         if (!again) addMsg(chatId, JSONObject().put("role", "user").put("text", text).put("files", JSONArray(msgAtt.map { it.name })))
+        // „proč?“ vysvětluje jen BEZPROSTŘEDNĚ předchozí odpověď jádra – přečíst a hned zapomenout (po odpovědi modelu už neplatí)
+        val lastCore = mindLast(chatId).also { chatId?.let { kv.delete("mind/last/$it") } }
         val ws = activeWorkspace()
         // deterministické cesty, které rozhodují dřív než model: výpočty, důkazy, export
         // „kolik jsem utratil za jídlo?“ / „ulož mi to do Excelu“ u právě zpracovaného výpisu v tomto chatu – z tabulky pohybů (ne ze souhrnu po měsících), bez modelu
@@ -926,15 +928,15 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
         // předchozí otázka v tomto chatu (pro „a v říjnu?“, „a za benzín?“) – aktuální zpráva už je v historii jako poslední
         val prevQ = if (lastTable != null && chatId != null) prevUserText(chatId) else null
         lastTable?.let { tb -> cz.axiom.vega.mind.Mind.decide(cz.axiom.vega.mind.Mind.Turn(text, prev = prevQ, table = tb), only = setOf("výpis")) as? cz.axiom.vega.mind.Mind.Answer }
-            ?.let { a -> reply(chatId, a.text); note { selftune.routed("jádro: ${a.skill} (${a.source.label})") }; return }
+            ?.let { a -> mindReply(chatId, a); return }
         if (lastTable != null && lastTable.headers.any { cz.axiom.vega.base.Text.fold(it).lowercase().startsWith("castk") } && exportFollowUp(chatId, lastTable, text)) { note { selftune.routed("export výpisu") }; return }
         // „kde bydlím?“ / „jak se jmenuju?“ – z paměti, bez modelu i bez sítě (dřív „na tohle potřebuji model v cloudu“)
         // „kde bydlím?“ (paměť) a „a zítra?“ (navazující otázka) – kognitivní jádro před routerem, jen tyto dvě dovednosti (K3)
         if (msgAtt.isEmpty()) {
             val turn = cz.axiom.vega.mind.Mind.Turn(text, prev = if (chatId != null && text.length <= 30) prevUserText(chatId) else null,
-                recall = { q -> memory.recall(q, ws?.let { "project:${it.root.name}" }) })
-            (cz.axiom.vega.mind.Mind.decide(turn, only = setOf("paměť", "navazující otázka")) as? cz.axiom.vega.mind.Mind.Answer)
-                ?.let { a -> reply(chatId, a.text); note { selftune.routed("jádro: ${a.skill} (${a.source.label})") }; return }
+                recall = { q -> memory.recall(q, ws?.let { "project:${it.root.name}" }) }, last = lastCore)
+            (cz.axiom.vega.mind.Mind.decide(turn, only = setOf("vysvětlení", "paměť", "navazující otázka")) as? cz.axiom.vega.mind.Mind.Answer)
+                ?.let { a -> mindReply(chatId, a); return }
         }
         if (decide(chatId, text, ws)) { note { selftune.routed("přímý výpočet/důkazy/export") }; return }
         val intent = Router.route(text, Router.Ctx(msgAtt.isNotEmpty(), lastAttachment()?.name, ws != null, lastRunIn(chatId) != null, procedures, msgAtt.size, learned = tuning.active()))
@@ -1241,7 +1243,7 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
             currencyOnline(text)?.let { reply(chat, it); return }
             // kognitivní jádro (K2): jedno rozhodnutí místo dvou reflexů; deník ví, kdo odpověděl a z jakého zdroje (K5)
             (cz.axiom.vega.mind.Mind.decide(cz.axiom.vega.mind.Mind.Turn(text)) as? cz.axiom.vega.mind.Mind.Answer)?.let { a ->
-                reply(chat, a.text); note { selftune.routed("jádro: ${a.skill} (${a.source.label})") }; return }
+                mindReply(chat, a); return }
         }
         // bez modelu (air-gap / žádný klíč): deterministické jádro AVIORu (čas, výpočty, převody), jinak srozumitelně proč ne
         if (offlineOnly()) {
@@ -1250,11 +1252,11 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
             val turn = cz.axiom.vega.mind.Mind.Turn(text, noModel = true, airgap = settings.airgap, prev = chat?.let { prevUserText(it) },
                 attachment = att?.let { a -> cz.axiom.vega.mind.Mind.Attachment(a.name) { runCatching { attText(a) }.getOrNull() } })
             val d = cz.axiom.vega.mind.Mind.decide(turn) as? cz.axiom.vega.mind.Mind.Answer
-            d?.let { a -> note { selftune.routed("jádro: ${a.skill} (${a.source.label})") } }
             val off = d?.text
             // bez klíče rovnou tlačítko k průvodci (laik se nemusí vracet na úvod); ne v Bez sítě a ne u „Pouze vlastní modely“ – u výpočtu ne
             val setup = if (d != null && d.source != cz.axiom.vega.mind.Mind.Source.MALE_RECI) null else if (settings.airgap) JSONObject().put("type", "netOff").put("what", "airgap") else if (!settings.ownOnly) JSONObject().put("type", "setup") else null
-            reply(chat, off ?: if (settings.airgap) cz.axiom.vega.core.AirgapText.msg("na tohle potřebuji model v cloudu", "Ruční nástroje (Nástroje) fungují bez sítě.") else NoEngine().message!!, setup)
+            if (d != null) mindReply(chat, d, setup)
+            else reply(chat, if (settings.airgap) cz.axiom.vega.core.AirgapText.msg("na tohle potřebuji model v cloudu", "Ruční nástroje (Nástroje) fungují bez sítě.") else NoEngine().message!!, setup)
             return
         }
         val answer = llm(chat, listOf(ChatMessage(Role.SYSTEM, sys)) + history(chat, emptyList()) + ChatMessage(Role.USER, user), consent = talkConsent(text, att))
@@ -1263,6 +1265,14 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
     }
 
     /** Poslední výsledek patří k této konverzaci? (navazovat „to je divné“ / „ulož to“ na výsledek z JINÉ konverzace je chyba) */
+    /** Odpověď kognitivního jádra: zobrazit, zapsat do deníku a zapamatovat pro „proč?“ (K5) – jedno místo místo 4 kopií. */
+    private fun mindReply(chat: String?, a: cz.axiom.vega.mind.Mind.Answer, card: JSONObject? = null) {
+        reply(chat, a.text, card); note { selftune.routed("jádro: ${a.skill} (${a.source.label})") }
+        if (chat != null && a.source != cz.axiom.vega.mind.Mind.Source.VYSVETLENI) kv.write("mind/last/$chat", JSONObject().put("skill", a.skill).put("source", a.source.name).put("why", a.why).toString())
+    }
+    private fun mindLast(chat: String?): cz.axiom.vega.mind.Mind.Answer? = chat?.let { kv.read("mind/last/$it") }?.let { runCatching { JSONObject(it) }.getOrNull() }?.let { o ->
+        runCatching { cz.axiom.vega.mind.Mind.Answer("", o.getString("skill"), cz.axiom.vega.mind.Mind.Source.valueOf(o.getString("source")), o.getString("why")) }.getOrNull() }
+
     /** Poslední výsledek TÉTO konverzace (K4, 29. 11.: dřív globální – „udělej z toho tlačítko“ v novém chatu vzalo výsledek jiného chatu). */
     private fun lastRunIn(chat: String?): cz.axiom.vega.core.Run? = lastResultRun?.takeIf { resultInChat(chat, it) }?.let { run(it) }
     private fun resultInChat(chat: String?, runId: String): Boolean = chat == null || runCatching {
