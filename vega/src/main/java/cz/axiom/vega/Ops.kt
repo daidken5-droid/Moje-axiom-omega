@@ -918,21 +918,17 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
         // deterministické cesty, které rozhodují dřív než model: výpočty, důkazy, export
         // „kolik jsem utratil za jídlo?“ / „ulož mi to do Excelu“ u právě zpracovaného výpisu v tomto chatu – z tabulky pohybů (ne ze souhrnu po měsících), bez modelu
         val lastTable = if (msgAtt.isEmpty()) lastRunIn(chatId)?.results?.firstOrNull()?.value as? Value.Table else null
-        // předchozí otázka v tomto chatu (pro „a v říjnu?“, „a za benzín?“) – aktuální zpráva už je v historii jako poslední
-        val prevQ = if (lastTable != null && chatId != null) prevUserText(chatId) else null
-        // jádro rozhodne (útraty z tabulky / uložit do Excelu), aplikace vykoná (K3: dřív samostatný reflex exportFollowUp)
-        when (val d = lastTable?.let { tb -> cz.axiom.vega.mind.Mind.decide(cz.axiom.vega.mind.Mind.Turn(text, prev = prevQ, table = tb), only = setOf("výpis", "export")) }) {
-            is cz.axiom.vega.mind.Mind.Answer -> { mindReply(chatId, d); return }
-            is cz.axiom.vega.mind.Mind.Act -> when (val ac = d.action) { is cz.axiom.vega.mind.Mind.Action.SaveTable -> { saveTable(chatId, d, ac.table, ac.base); return } }
-            else -> {}
-        }
-        // „kde bydlím?“ / „jak se jmenuju?“ – z paměti, bez modelu i bez sítě (dřív „na tohle potřebuji model v cloudu“)
-        // „kde bydlím?“ (paměť) a „a zítra?“ (navazující otázka) – kognitivní jádro před routerem, jen tyto dvě dovednosti (K3)
+        // K4: JEDNO volání jádra před routerem se sdíleným kontextem obratu – tabulka výpisu, předchozí zpráva, paměť, poslední rozhodnutí.
+        // Dřív dvě volání, každé s useknutým kontextem (výpis/export bez paměti, paměť/navazování bez tabulky).
         if (msgAtt.isEmpty()) {
-            val turn = cz.axiom.vega.mind.Mind.Turn(text, prev = if (chatId != null && text.length <= 30) prevUserText(chatId) else null,
+            val turn = cz.axiom.vega.mind.Mind.Turn(text, prev = chatId?.let { prevUserText(it) }, table = lastTable,
                 recall = { q -> memory.recall(q, ws?.let { "project:${it.root.name}" }) }, last = lastCore)
-            (cz.axiom.vega.mind.Mind.decide(turn, only = setOf("vysvětlení", "paměť", "navazující otázka")) as? cz.axiom.vega.mind.Mind.Answer)
-                ?.let { a -> mindReply(chatId, a); return }
+            // jádro rozhodne (útraty z tabulky, uložit do Excelu, „proč?“, „kde bydlím?“, „a zítra?“), aplikace vykoná
+            when (val d = cz.axiom.vega.mind.Mind.decide(turn, only = setOf("vysvětlení", "výpis", "export", "paměť", "navazující otázka"))) {
+                is cz.axiom.vega.mind.Mind.Answer -> { mindReply(chatId, d); return }
+                is cz.axiom.vega.mind.Mind.Act -> when (val ac = d.action) { is cz.axiom.vega.mind.Mind.Action.SaveTable -> { saveTable(chatId, d, ac.table, ac.base); return } }
+                cz.axiom.vega.mind.Mind.Pass -> {}
+            }
         }
         if (decide(chatId, text, ws)) { note { selftune.routed("přímý výpočet/důkazy/export") }; return }
         val intent = Router.route(text, Router.Ctx(msgAtt.isNotEmpty(), lastAttachment()?.name, ws != null, lastRunIn(chatId) != null, procedures, msgAtt.size, learned = tuning.active()))

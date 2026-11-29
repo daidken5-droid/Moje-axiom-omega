@@ -95,4 +95,18 @@ class MindTest {
         val empty = cz.axiom.vega.core.Value.Table(listOf("Datum", "Částka"), emptyList())
         assertIs<Mind.Answer>(Mind.decide(Mind.Turn("ulož pohyby do Excelu", now, table = empty))).let { assertTrue(it.text.contains("prázdná"), it.text) }
     }
+
+    /** K4: jeden obrat se VŠÍM kontextem (tabulka + paměť + předchozí zpráva + poslední rozhodnutí) – dovednosti si navzájem nepřekážejí. */
+    @Test fun sharedTurnContextKeepsEachSkillInItsLane() {
+        val tb = cz.axiom.vega.core.Value.Table(listOf("Datum", "Částka", "Popis"), listOf(listOf("1. 11. 2026", "-250,00", "Albert")))
+        val recall: (String) -> String? = { q -> if (q.contains("bydlím")) "Podle paměti: „Bydlím v Brně“." else null }
+        val last = Mind.Answer("", "export", Mind.Source.EXPORT, "pokyn uložit „vypis“")
+        val pre = setOf("vysvětlení", "výpis", "export", "paměť", "navazující otázka")
+        fun t(x: String) = Mind.Turn(x, now, prev = "Kdo má dnes svátek?", table = tb, recall = recall, last = last)
+        assertEquals("vysvětlení", (Mind.decide(t("proč?"), pre) as Mind.Answer).skill)
+        assertEquals("paměť", (Mind.decide(t("kde bydlím?"), pre) as Mind.Answer).skill)
+        assertEquals("export", (Mind.decide(t("ulož pohyby do Excelu"), pre) as Mind.Act).skill)
+        assertEquals("navazující otázka", (Mind.decide(t("a zítra?"), pre) as Mind.Answer).skill)
+        assertEquals(Mind.Pass, Mind.decide(t("napiš mi básničku o podzimu"), pre))
+    }
 }
