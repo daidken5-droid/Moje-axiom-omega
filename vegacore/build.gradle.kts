@@ -31,4 +31,7 @@ tasks.test {
     // průzkumné testy (probe/*) se zapínají jen ručně: ./gradlew :vegacore:test -Dprobe=1 -DprobeFile=…
     listOf("probe", "probeFile").forEach { k -> System.getProperty(k)?.let { systemProperty(k, it) } }
     if (System.getProperty("probe") != null) outputs.upToDateWhen { false }
+    // DocsRealityTest čte dokumentaci a kód aplikace: změna jen v nich musí test spustit znovu (jinak „up-to-date“ zakryje rozpor)
+    listOf("docs/vega", "vega/src/main", "vega/src/test").forEach { inputs.dir(rootProject.file(it)).withPropertyName("docsReality-$it").optional() }
+    inputs.file(rootProject.file("vega/build.gradle.kts")).withPropertyName("docsReality-vegaBuild")
 }
