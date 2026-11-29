@@ -825,7 +825,7 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
         reply(chat, "Uloženo: **${s.name}** – ${cz.axiom.vega.base.Text.plural(n, "řádek", "řádky", "řádků")} pro Excel (středník, desetinná čárka, čeština)${if (s.public != null) "; najdeš ho ve Stažené/VEGA" else ""}. Otevři ho v Excelu nebo Tabulkách Google.",
             JSONObject().put("type", "file").put("name", s.name))
         note { selftune.routed("jádro: ${act.skill} (${act.source.label})") }
-        if (chat != null) kv.write("mind/last/$chat", JSONObject().put("skill", act.skill).put("source", act.source.name).put("why", act.why).toString())
+        rememberDecision(chat, act.skill, act.source, act.why)
     }
 
     fun exportValue(runId: String, step: Int): JSONObject {
@@ -1262,6 +1262,9 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
         }
         val answer = llm(chat, listOf(ChatMessage(Role.SYSTEM, sys)) + history(chat, emptyList()) + ChatMessage(Role.USER, user), consent = talkConsent(text, att))
         reply(chat, answer)
+        // K5: i odpověď modelu je rozhodnutí s původem – na „proč?“ VEGA poctivě řekne, že šlo o volnou odpověď modelu
+        rememberDecision(chat, runCatching { engines.pick()?.chain?.firstOrNull()?.first }.getOrNull() ?: "model", cz.axiom.vega.mind.Mind.Source.MODEL,
+            "žádná dovednost jádra neměla přesnou odpověď, takže otázku dostal model")
         observeTurn(text, "talk", scope)
     }
 
@@ -1269,7 +1272,11 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
     /** Odpověď kognitivního jádra: zobrazit, zapsat do deníku a zapamatovat pro „proč?“ (K5) – jedno místo místo 4 kopií. */
     private fun mindReply(chat: String?, a: cz.axiom.vega.mind.Mind.Answer, card: JSONObject? = null) {
         reply(chat, a.text, card); note { selftune.routed("jádro: ${a.skill} (${a.source.label})") }
-        if (chat != null && a.source != cz.axiom.vega.mind.Mind.Source.VYSVETLENI) kv.write("mind/last/$chat", JSONObject().put("skill", a.skill).put("source", a.source.name).put("why", a.why).toString())
+        if (a.source != cz.axiom.vega.mind.Mind.Source.VYSVETLENI) rememberDecision(chat, a.skill, a.source, a.why)
+    }
+    /** Poslední rozhodnutí konverzace pro „proč?“ (K5) – jediné místo zápisu (jádro, akce i odpověď modelu). */
+    private fun rememberDecision(chat: String?, skill: String, source: cz.axiom.vega.mind.Mind.Source, why: String) {
+        if (chat != null) kv.write("mind/last/$chat", JSONObject().put("skill", skill).put("source", source.name).put("why", why).toString())
     }
     private fun mindLast(chat: String?): cz.axiom.vega.mind.Mind.Answer? = chat?.let { kv.read("mind/last/$it") }?.let { runCatching { JSONObject(it) }.getOrNull() }?.let { o ->
         runCatching { cz.axiom.vega.mind.Mind.Answer("", o.getString("skill"), cz.axiom.vega.mind.Mind.Source.valueOf(o.getString("source")), o.getString("why")) }.getOrNull() }

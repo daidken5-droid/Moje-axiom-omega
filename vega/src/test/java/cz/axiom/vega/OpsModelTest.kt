@@ -75,6 +75,18 @@ class OpsModelTest {
         assertEquals("rozhovor v dočasném chatu jde dál k modelu", 1, f.n)
     }
 
+    /** K5: „proč?“ po odpovědi MODELU – poctivě „odpověděl jazykový model, nic jsem neověřila“, bez dalšího volání modelu (dřív model vymýšlel důvod). */
+    @Test fun whyAfterModelAnswerIsHonestAndLocal() {
+        val (o, ev, f) = setup(); val c = o.newChat()
+        ask(o, ev, c, "napiš básničku o podzimu"); assertEquals(1, f.n)
+        val why = ask(o, ev, c, "proč?")
+        assertEquals("„proč?“ šlo znovu modelu", 1, f.n)
+        assertTrue(why, why.contains("jazykový model (Test)") && why.contains("neověř"))
+        // jen bezprostředně předchozí odpověď: po další odpovědi jádra už mluví o jádru
+        ask(o, ev, c, "kolik je 2 + 2"); val why2 = ask(o, ev, c, "proč?")
+        assertTrue(why2, why2.contains("rychlé výpočty") || why2.contains("součin"))
+    }
+
     /** Kolo C10: Bez sítě = model se nezavolá po ŽÁDNÉ cestě (rozhovor, příloha, dlouhý dokument, rešerše, dočasný chat, paměť v kontextu). */
     @Test fun airgapNeverCallsModel() {
         val (o, ev, f) = setup(); o.settings.airgap = true; val c = o.newChat()

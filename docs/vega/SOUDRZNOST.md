@@ -97,4 +97,4 @@ podmínka „bez modelu“ (`Engines.available`, `Ops.offlineOnly`), předchozí
 | nástroje (`ToolDef`) | 18 | 18 | neroste |
 
 Z inventury ubylo: P6. Zbývá P1–P5, P7. Kroky jádra: K1 ✔, K2 ✔, K3 téměř (zbývá zbytek `decide` a router), K4 ✔ pro hlavní cesty,
-K5 začato (důvod v deníku a na „proč?“), K6 nezačato.
+K5 začato (důvod v deníku a na „proč?“; od noci 29./30. 11. i po odpovědi modelu – poctivé „odpověděl model, nic jsem neověřila“ bez dalšího volání modelu), K6 nezačato.
