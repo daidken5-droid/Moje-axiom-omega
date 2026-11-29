@@ -8,6 +8,6 @@ class TextQueryTest {
     @Test fun normalizes() {
         assertEquals("kdo ma dnes svatek", Text.query("  Kdo má dnes   svátek?! "))
         assertEquals("co umis", Text.query("„Co​umíš?“"))
-        assertEquals("ahoj vego", Text.query("Ahoj, Vego,"))
+        assertEquals("ahoj, vego", Text.query("Ahoj, Vego,"))   // jen koncová interpunkce pryč, čárka uvnitř zůstává
     }
 }
