@@ -31,6 +31,22 @@ Zařízení: ____________________ · Android: ______ · APK (commit / SHA-256): 
 
 > Pozn.: plán má 13 řádků s 📱 a hlavičku se statusem; čtrnáctý řádek (1a) ověřuje stav po dnešním feature freeze.
 
+## Týden 27.–29. 11. – nové věci k ověření (vše NEOVĚŘENO)
+
+Hlášky v uvozovkách jsou přesné texty z aplikace (hlídá test `DocsRealityTest`). Režim Bez sítě: klepni nahoře na „VEGA ▾“ → Bez sítě.
+
+| # | Scénář (kroky) | Očekávání | Výsledek |
+|---|---|---|---|
+| 41 | Klávesnice telefonu: napiš „10 - 3“ (autokorekce udělá pomlčku) a „1 500 + 300“ s mezerou v tisících. | Obojí spočítá, pod odpovědí „spočítáno přesně v telefonu, bez modelu“. Když klávesnice vloží pevnou mezeru, výsledek se nezmění. | |
+| 42 | Bez sítě: „kdo má dnes svátek?“, pak jen „a zítra?“, pak „kdy má svátek Jirka“. | Jméno pro dnešek i zítřek, u Jirky „Jiří“; pod odpovědí „seznam jmenin v Česku (Wikipedie)“. | |
+| 43 | Bez sítě: přilož DOCX nebo PDF s článkem a napiš „shrň“. Pak vlož delší článek přímo do pole. | V obou případech „Výtah bez modelu“ – vybrané věty doslova. | |
+| 44 | Bez sítě: „hoď kostkou“, pak u odpovědi Kopírovat a vlož do poznámek. | Pod odpovědí „náhodně v telefonu, bez modelu“; zkopírovaný text poznámku nemá. | |
+| 45 | Úvodní obrazovka v režimu Bez sítě, pak „co umíš?“. | Mezi příklady „Kdo má dnes svátek?“; v nápovědě příklady, které po napsání opravdu odpoví. | |
+| 46 | Nabídka „+“ (vlevo od pole). | U položky Soubor „PDF, Word, Excel, CSV, fotka dokumentu…“; Word a Excel jdou přiložit. | |
+| 47 | Hardware › Co ještě jde a co ne (Pixel 9a nemá IR). | Řádek Infračervené ovládání: „telefon nemá IR vysílač“. | |
+| 48 | Projekt › ZIP (Stažené/VEGA). Podruhé s plným úložištěm, je-li jak. | Toast „ve Stažené/VEGA“; když zápis do Stažených selže, „je uložený jen v aplikaci“. Soubor je opravdu tam, kde toast říká. | |
+| 49 | Jen se zapnutými samoúpravami: zapni Bez sítě a v kartě úpravy klepni na kontrolu stavu / Zahodit. | „na GitHub ani k modelu nesahám“ (kontrola), u Zahodit se úprava odstraní jen v telefonu. | |
+
 ## Ranní přehled zpráv (05:30)
 
 Příprava: Nastavení › Ranní přehled zpráv › zapnout, povolit oznámení; když se ukáže „Povolit přesný čas“, povolit.
