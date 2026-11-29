@@ -1220,25 +1220,23 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
         val user = if (attPart != null) "$text\n\n" + cz.axiom.vega.core.Untrusted.wrap("příloha ${att!!.name}", attPart.first) else text
         // dlouhý dokument se neořízne potichu: projde se celý po částech (stejně jako dlouhé vložené texty)
         if (attPart?.second != null) { longTask0(chat, text, listOf(att!!), again = true); return } // again: zpráva uživatele už v chatu je
-        // čistý výpočet / převod / datum: přesně a bez modelu (Quick vrací null, když si není jistý)
-        if (att == null && text.length < 200) {
-            // kognitivní jádro (K2/K3): kurz ČNB, výpočty i rady z jednoho rozhodnutí; lístek ČNB se stáhne jen u převodu měn
-            (cz.axiom.vega.mind.Mind.decide(cz.axiom.vega.mind.Mind.Turn(text, airgap = settings.airgap, rates = { cnbTable() })) as? cz.axiom.vega.mind.Mind.Answer)?.let { a ->
-                mindReply(chat, a); return }
-        }
-        // bez modelu (air-gap / žádný klíč): deterministické jádro AVIORu (čas, výpočty, převody), jinak srozumitelně proč ne
-        if (offlineOnly()) {
-            // kognitivní jádro (K3): výtah, výpočty i malé řeči z jednoho rozhodnutí; deník ví, kdo odpověděl
-            // + výtah (příloha / „Shrň mi tohle“ / „shrň to“ / vložený článek) – text přílohy se čte až když ho jádro potřebuje
-            val turn = cz.axiom.vega.mind.Mind.Turn(text, noModel = true, airgap = settings.airgap, prev = chat?.let { prevUserText(it) },
-                attachment = att?.let { a -> cz.axiom.vega.mind.Mind.Attachment(a.name) { runCatching { attText(a) }.getOrNull() } })
+        // K4: JEDNO volání jádra v cestě rozhovoru (dřív dvě: s modelem a bez modelu, každé s jiným kontextem).
+        // S modelem rozhodne jádro jen krátké zprávy bez přílohy (výpočet, kurz ČNB, rada); bez modelu (air-gap / žádný klíč)
+        // navíc výtah z přílohy či vloženého textu a malé řeči – text přílohy se čte až když ho jádro potřebuje.
+        val noModel = offlineOnly()
+        if (noModel || att == null && text.length < 200) {
+            val turn = cz.axiom.vega.mind.Mind.Turn(text, noModel = noModel, airgap = settings.airgap, prev = if (noModel) chat?.let { prevUserText(it) } else null,
+                attachment = if (noModel) att?.let { a -> cz.axiom.vega.mind.Mind.Attachment(a.name) { runCatching { attText(a) }.getOrNull() } } else null,
+                rates = if (att == null && text.length < 200) ({ cnbTable() }) else null)
             val d = cz.axiom.vega.mind.Mind.decide(turn) as? cz.axiom.vega.mind.Mind.Answer
-            val off = d?.text
-            // bez klíče rovnou tlačítko k průvodci (laik se nemusí vracet na úvod); ne v Bez sítě a ne u „Pouze vlastní modely“ – u výpočtu ne
-            val setup = if (d != null && d.source != cz.axiom.vega.mind.Mind.Source.MALE_RECI) null else if (settings.airgap) JSONObject().put("type", "netOff").put("what", "airgap") else if (!settings.ownOnly) JSONObject().put("type", "setup") else null
-            if (d != null) mindReply(chat, d, setup)
-            else reply(chat, if (settings.airgap) cz.axiom.vega.core.AirgapText.msg("na tohle potřebuji model v cloudu", "Ruční nástroje (Nástroje) fungují bez sítě.") else NoEngine().message!!, setup)
-            return
+            if (!noModel) { if (d != null) { mindReply(chat, d); return } }
+            else {
+                // bez klíče rovnou tlačítko k průvodci (laik se nemusí vracet na úvod); ne v Bez sítě a ne u „Pouze vlastní modely“ – u výpočtu ne
+                val setup = if (d != null && d.source != cz.axiom.vega.mind.Mind.Source.MALE_RECI) null else if (settings.airgap) JSONObject().put("type", "netOff").put("what", "airgap") else if (!settings.ownOnly) JSONObject().put("type", "setup") else null
+                if (d != null) mindReply(chat, d, setup)
+                else reply(chat, if (settings.airgap) cz.axiom.vega.core.AirgapText.msg("na tohle potřebuji model v cloudu", "Ruční nástroje (Nástroje) fungují bez sítě.") else NoEngine().message!!, setup)
+                return
+            }
         }
         val answer = llm(chat, listOf(ChatMessage(Role.SYSTEM, sys)) + history(chat, emptyList()) + ChatMessage(Role.USER, user), consent = talkConsent(text, att))
         reply(chat, answer)
