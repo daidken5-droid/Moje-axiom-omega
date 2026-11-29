@@ -142,6 +142,8 @@ class Engines(private val settings: Settings, private val vault: Vault) {
     }
 
     /** Placení poskytovatelé s klíčem, kteří teď automaticky neprojdou (nabídka schválení, když zdarma došlo). */
+    /** Je čím odpovědět: model zdarma / vlastní / povolený placený, nebo placený čekající na schválení ceny. */
+    fun available() = pick() != null || pendingPaid().isNotEmpty()
     fun pendingPaid(): List<String> = if (settings.ownOnly) emptyList() else PROVIDERS.filter { it in PAID && vault.has(it) && !autoAllowed(it) && !runApprovals.containsKey(it) }
 
     /** Odhad v Kč pro jedno volání konkrétního poskytovatele (u Gemini podle uloženého modelu). */

@@ -924,7 +924,7 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
         // „kolik jsem utratil za jídlo?“ / „ulož mi to do Excelu“ u právě zpracovaného výpisu v tomto chatu – z tabulky pohybů (ne ze souhrnu po měsících), bez modelu
         val lastTable = if (msgAtt.isEmpty()) lastResultRun?.takeIf { resultInChat(chatId, it) }?.let { run(it) }?.results?.firstOrNull()?.value as? Value.Table else null
         // předchozí otázka v tomto chatu (pro „a v říjnu?“, „a za benzín?“) – aktuální zpráva už je v historii jako poslední
-        val prevQ = if (lastTable != null && chatId != null) messages(chatId).let { arr -> (arr.length() - 1 downTo 0).map { arr.getJSONObject(it) }.filter { it.optString("role") == "user" }.drop(1).firstOrNull()?.optString("text") } else null
+        val prevQ = if (lastTable != null && chatId != null) prevUserText(chatId) else null
         lastTable?.let { tb -> Statement.spendQuery(tb, text, prevQ) }?.let { a -> reply(chatId, a); note { selftune.routed("útraty z výpisu") }; return }
         if (lastTable != null && lastTable.headers.any { cz.axiom.vega.base.Text.fold(it).lowercase().startsWith("castk") } && exportFollowUp(chatId, lastTable, text)) { note { selftune.routed("export výpisu") }; return }
         // „kde bydlím?“ / „jak se jmenuju?“ – z paměti, bez modelu i bez sítě (dřív „na tohle potřebuji model v cloudu“)
@@ -1177,7 +1177,10 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
     }
 
     private fun llmOrNull(chat: String?, messages: List<ChatMessage>, consent: Pair<String, List<String>>?, visible: Boolean = true): String? =
-        if (settings.airgap || (engines.pick() == null && engines.pendingPaid().isEmpty())) null else llm(chat, messages, consent, visible = visible)
+        if (offlineOnly()) null else llm(chat, messages, consent, visible = visible)
+
+    /** Bez modelu: Bez sítě, nebo žádný použitelný model (zdarma ani placený čekající na schválení). Refaktoring 29. 11.: dřív 4 kopie podmínky. */
+    private fun offlineOnly() = settings.airgap || !engines.available()
 
     /** Předchozí zpráva uživatele v chatu (ta před právě poslanou), plné znění; null = žádná. */
     private fun prevUserText(chat: String): String? = messages(chat).let { a -> (a.length() - 1 downTo 0).map { a.getJSONObject(it) }.filter { it.optString("role") == "user" }.drop(1).firstOrNull() }
@@ -1240,7 +1243,7 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
             offline(text)?.let { reply(chat, cz.axiom.vega.calc.Quick.withNote(it)); return }
         }
         // bez modelu (air-gap / žádný klíč): deterministické jádro AVIORu (čas, výpočty, převody), jinak srozumitelně proč ne
-        if (settings.airgap || (engines.pick() == null && engines.pendingPaid().isEmpty())) {
+        if (offlineOnly()) {
             // „Shrň mi tohle: …“ bez modelu: výtah klíčových vět doslovně (dřív jen „potřebuji model v cloudu“)
             // i „Shrň mi tohle“ + text na dalším řádku, „shrň to“ po vloženém článku a samotný vložený článek (jak píše uživatel ChatGPT)
             run {
@@ -1397,7 +1400,7 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
             "\n\n" + cz.axiom.vega.core.Untrusted.wrap("příloha ${a.name}", raw.take(LONG_DOC_MAX)) }
         // požadavky jen z textu UŽIVATELE (ne číslované články přílohy – ty by vytlačily jeho otázky)
         val subs = LongText.subQuestions(text0).take(20)
-        if (engines.pick() == null && engines.pendingPaid().isEmpty()) throw NoEngine()
+        if (!engines.available()) throw NoEngine()
         val limit = 24_000
         val passages = LongText.chunks(text, 6_000)
         val material = if (text.length <= limit) text else {
@@ -2206,7 +2209,7 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
             src = runCatching { Web.gather(q, 5).snippets }.getOrDefault(emptyList()).take(6)
         }
         val card = if (src.isNotEmpty()) JSONObject().put("type", "sources").put("items", EvidenceCards.sourceItems(src)) else null
-        if (settings.airgap || (engines.pick() == null && engines.pendingPaid().isEmpty())) {
+        if (offlineOnly()) {
             reply(chat, "Na posouzení hypotézy potřebuji model." + (if (src.isNotEmpty()) " Našel jsem ${src.size} zdrojů – projdi je, ať vidíš argumenty z první ruky." else "") + (if (!web) " (Veřejný web je vypnutý.)" else ""), card); return
         }
         val ctx = Research.sourcesBlock(src, 2500)
