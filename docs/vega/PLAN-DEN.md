@@ -463,3 +463,10 @@ T2 metrika routeru 47 / 16 / 9 bez chyby.
 řádky 41–49 (novinky týdne), 15b–16e (Hardware), Ranní přehled v Doze a odpověď se zamčenou obrazovkou.
 
 **Rizika / co zůstává:** UI testy v CI neběží (jen lokálně v každém kole); iOS verze jen jako rozbor (29. 11., bez práce – rozhodnutí uživatele).
+
+### Kognitivní jádro – K1 hotovo (29. 11. odpoledne)
+`DecisionTableTest`: 28 vstupů × 14 kategorií („kdo odpoví“) přes celou cestu Ops v Bez sítě, zachycené dnešní chování; ověřeno,
+že změna rozhodnutí test shodí (bez dovednosti kostky by „hoď kostkou“ propadlo až do webové rešerše).
+Nálezy sondy pro další kroky: (1) deník u výpočtu, kalendáře, výtahu i malých řečí zapisuje stejné „záměr:Talk“ – důvod
+rozhodnutí se ztrácí (K5); (2) **chyba kontextu** – „udělej z toho tlačítko“ v NOVÉM chatu nabídlo tlačítko z hledání v jiném chatu
+(výsledek poslední práce je globální, ne v rámci konverzace) – K4, oprava v příštím kole s vlastním testem.
