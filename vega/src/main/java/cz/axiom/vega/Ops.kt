@@ -943,9 +943,9 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
                 recall = { q -> memory.recall(q, ws?.let { "project:${it.root.name}" }) }, last = lastCore,
                 tariff = kv.read(tk)?.let { cz.axiom.vega.core.Econ.Tariff.parse(it) }?.let { cz.axiom.vega.mind.Mind.Saved(it, System.currentTimeMillis() - kv.modified(tk)) },
                 econ = kv.read(ek)?.let { cz.axiom.vega.core.Econ.Unit.parse(it) }?.let { cz.axiom.vega.mind.Mind.Saved(it, System.currentTimeMillis() - kv.modified(ek), sameChat = kv.read("$ek.chat") == (chatId ?: "temp")) },
-                inProject = scope != "global", canSelfUpdate = vault.has("github"))
+                inProject = scope != "global", canSelfUpdate = vault.has("github"), resultIsTable = lastRunIn(chatId)?.last is Value.Table)
             // jádro rozhodne (útraty z tabulky, uložit do Excelu, „proč?“, „kde bydlím?“, „a zítra?“), aplikace vykoná
-            when (val d = cz.axiom.vega.mind.Mind.decide(turn, only = setOf("vysvětlení", "výpis", "export", "paměť", "navazující otázka", "samoúprava", "rozšíření", "součin", "bod zvratu", "tarif", "dokument"))) {
+            when (val d = cz.axiom.vega.mind.Mind.decide(turn, only = setOf("vysvětlení", "výpis", "export", "paměť", "navazující otázka", "samoúprava", "rozšíření", "součin", "bod zvratu", "tarif", "dokument", "export výsledku"))) {
                 is cz.axiom.vega.mind.Mind.Answer -> { mindReply(chatId, d); return }
                 is cz.axiom.vega.mind.Mind.Act -> when (val ac = d.action) {
                     is cz.axiom.vega.mind.Mind.Action.SaveTable -> { saveTable(chatId, d, ac.table, ac.base); return }
@@ -955,6 +955,7 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
                     is cz.axiom.vega.mind.Mind.Action.SelfUpdate -> { note { selftune.routed("jádro: ${d.skill} (${d.source.label})") }; rememberDecision(chatId, d.skill, d.source, d.why); selfUpdate0(chatId, ac.task, "uživatel"); return }
                     cz.axiom.vega.mind.Mind.Action.SaveExtension -> { note { selftune.routed("jádro: ${d.skill} (${d.source.label})") }; rememberDecision(chatId, d.skill, d.source, d.why); saveExtension(chatId, ws ?: throw ToolError("Není otevřený žádný projekt.")); return }
                     is cz.axiom.vega.mind.Mind.Action.SaveDocument -> if (saveLastAsDocument(chatId, ac.pdf)) { note { selftune.routed("jádro: ${d.skill} (${d.source.label})") }; rememberDecision(chatId, d.skill, d.source, d.why); return }
+                    cz.axiom.vega.mind.Mind.Action.ExportResult -> { val r = lastRunIn(chatId) ?: return; note { selftune.routed("jádro: ${d.skill} (${d.source.label})") }; rememberDecision(chatId, d.skill, d.source, d.why); exportChat(chatId, r.id); return }
                     is cz.axiom.vega.mind.Mind.Action.EconTable -> { econCsv(chatId, scope, ac.unit, ac.qtys, ws); note { selftune.routed("jádro: ${d.skill} (${d.source.label})") }; return }
                     is cz.axiom.vega.mind.Mind.Action.Remember -> { if (ac.slot == "tarif") kv.write(tk, ac.json); mindReply(chatId, cz.axiom.vega.mind.Mind.Answer(ac.text, d.skill, d.source, d.why)); return }
                 }
@@ -1847,13 +1848,6 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
             reply(chat, (if (change.isNotEmpty()) "Změna hodnocení po novém dokladu – " + change.joinToString("; ") + ".\n\n" else "") + cz.axiom.vega.core.Evidence.render(a),
                 EvidenceCards.evidenceCard(a))
             return true
-        }
-        // export výsledku do souboru – hotovo jen podle skutečného výsledku zápisu
-        if (Regex("(?iu)(?<!\\p{L})(ulož|exportuj|stáhni|vytvoř|dej mi|zkus)(?!\\p{L}).{0,40}(?<!\\p{L})(csv|excel|export|tabulk)").containsMatchIn(text) && !(ws != null && Regex("(?iu)\\.(js|kt|py|java|ts|json)(?!\\p{L})|funkc|soubor \\S+\\.").containsMatchIn(text)) && lastResultRun != null && resultInChat(chat, lastResultRun!!) &&
-            // „vytvoř mi tabulku na svatbu“ je nová tabulka, ne export výsledku (pokud věta na výsledek neodkazuje)
-            !(Regex("(?iu)tabulk\\p{L}*\\s+(na |pro |s |kde |o |do které |(?!(?:z|ze|toho|jako|do|v|ve|csv|excel)(?!\\p{L}))\\p{L}{3,})").containsMatchIn(text) && !Regex("(?iu)z toho|výsled|výpis|tohle|tuhle|tu tabulk|tuto").containsMatchIn(text)) &&
-            run(lastResultRun!!)?.last is Value.Table) {
-            exportChat(chat, lastResultRun!!); return true
         }
         return false
     }

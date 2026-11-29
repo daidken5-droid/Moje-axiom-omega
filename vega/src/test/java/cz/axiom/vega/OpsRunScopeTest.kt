@@ -22,4 +22,16 @@ class OpsRunScopeTest {
         val same = h.say(a, "udělej z toho tlačítko")
         assertTrue("ve stejném chatu tlačítko jde: ${same.text}", same.card?.optString("type") == "buttonDraft")
     }
+
+    /** K4 (noc 29./30. 11.): „ulož výsledek do Excelu“ v JINÉ konverzaci exportovalo výpis z chatu A (export bral globální poslední výsledek). */
+    @Test fun exportUsesOnlyThisChatsResult() {
+        val h = OpsHarness(airgap = true)
+        val a = h.o.newChat()
+        val id = h.o.attach("vypis.csv", "text/csv", "Datum;Částka;Popis\n01.03.2026;1 000,00;Výplata\n02.03.2026;-250,00;Nákup".toByteArray()).getString("id")
+        h.say(a, "spočítej příjmy a výdaje z výpisu", listOf(id))
+        val other = h.say(h.o.newChat(), "ulož výsledek do excelu")
+        assertTrue("jiný chat exportoval výsledek z chatu A: ${other.text}", other.card?.optString("type") != "file" && !other.text.contains(".csv"))
+        val same = h.say(a, "ulož výsledek do excelu")
+        assertTrue("ve stejném chatu export jde: ${same.text}", same.card?.optString("type") == "file" || same.text.contains(".csv"))
+    }
 }

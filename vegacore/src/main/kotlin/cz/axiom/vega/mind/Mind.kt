@@ -34,7 +34,9 @@ object Mind {
                     /** Obrat patří otevřenému projektu (kalkulace platí pro projekt, ne globálně). */
                     val inProject: Boolean = false,
                     /** Samoúpravy jsou nastavené (GitHub) – jen pak „vylepši se: …“ spustí úpravu aplikace. */
-                    val canSelfUpdate: Boolean = false)
+                    val canSelfUpdate: Boolean = false,
+                    /** Poslední výsledek TÉTO konverzace je tabulka (export do CSV / Excelu má co uložit). */
+                    val resultIsTable: Boolean = false)
     /** Stav uložený aplikací (kalkulace) a jak je starý – jádro samo rozhodne, zda na něj ještě navázat. */
     data class Saved<T>(val value: T, val ageMs: Long, val sameChat: Boolean = false)
     /** Jak aplikace uloží kalkulaci: NONE = nic, PARTIAL = jen údaje (bez zrcadla v paměti), FULL = údaje + konverzace + zrcadlo v Paměti. */
@@ -63,6 +65,8 @@ object Mind {
         data object SaveExtension : Action
         /** Uložit poslední textovou odpověď konverzace jako dokument Word, nebo PDF ([pdf]); bez vhodné odpovědi aplikace pokračuje dál. */
         data class SaveDocument(val pdf: Boolean) : Action
+        /** Uložit poslední výsledek (tabulku) této konverzace jako CSV pro Excel. */
+        data object ExportResult : Action
         data class EconTable(val unit: cz.axiom.vega.core.Econ.Unit, val qtys: List<Double>) : Action
     }
     /** Jádro nerozhodlo – pokračuje dosavadní cesta v Ops (do dokončení K3). */
@@ -145,6 +149,21 @@ object Mind {
         private val cmd = Regex("(?iu)(?<!\\p{L})(ulož|uložit|exportuj|převeď|dej|udělej|vytvoř|stáhni|chci)(?!\\p{L}).{0,30}(?<!\\p{L})(word\\p{L}*|docx|pdf\\p{L}*|dokument\\p{L}*)(?!\\p{L})")
         override fun answer(t: Turn): Decision? = if (!cmd.containsMatchIn(t.text) || Regex("(?iu)tabulk|csv|excel|výpis").containsMatchIn(t.text)) null
             else Act(Action.SaveDocument(Regex("(?i)pdf").containsMatchIn(t.text)), name, Source.EXPORT, "pokyn uložit poslední odpověď jako dokument")
+    }
+
+    /** „ulož to jako csv“, „exportuj výsledek do excelu“ – zobrazená tabulka této konverzace; „vytvoř mi tabulku na svatbu“ je nová tabulka. */
+    private val resultExport = object : Skill {
+        override val name = "export výsledku"
+        private val cmd = Regex("(?iu)(?<!\\p{L})(ulož|exportuj|stáhni|vytvoř|dej mi|zkus)(?!\\p{L}).{0,40}(?<!\\p{L})(csv|excel|export|tabulk)")
+        private val code = Regex("(?iu)\\.(js|kt|py|java|ts|json)(?!\\p{L})|funkc|soubor \\S+\\.")
+        private val newTable = Regex("(?iu)tabulk\\p{L}*\\s+(na |pro |s |kde |o |do které |(?!(?:z|ze|toho|jako|do|v|ve|csv|excel)(?!\\p{L}))\\p{L}{3,})")
+        private val refers = Regex("(?iu)z toho|výsled|výpis|tohle|tuhle|tu tabulk|tuto")
+        override fun answer(t: Turn): Decision? {
+            if (!t.resultIsTable || !cmd.containsMatchIn(t.text)) return null
+            if (t.inProject && code.containsMatchIn(t.text)) return null
+            if (newTable.containsMatchIn(t.text) && !refers.containsMatchIn(t.text)) return null
+            return Act(Action.ExportResult, name, Source.EXPORT, "pokyn uložit tabulku zobrazenou v této konverzaci")
+        }
     }
 
     /** „kolik je 5 × 250 Kč“, „17 * 23“ – součin (i s měnou/kusy) rozhoduje už před routerem (dřív reflex Econ.simpleProduct v Ops.decide, bez poznámky o původu). */
@@ -281,8 +300,8 @@ object Mind {
         override fun answer(t: Turn) = if (!t.noModel) null else SmallTalk.answer(t.text, t.airgap)?.let { Answer(it, name, Source.MALE_RECI, "bez modelu: známá věta nebo otázka na VEGA") }
     }
 
-    /** Pořadí je jediné a popsané: vysvětlení (jen na „proč?“ po odpovědi jádra), výpis (jen s tabulkou z této konverzace), export výpisu (akce, vykoná aplikace), paměť (vlastní údaj má přednost), navazující otázka (jen s předchozí zprávou), samoúprava a rozšíření (akce, jen s GitHubem / v projektu), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), kurz ČNB (jen se zdrojem kurzů, před kalkulačkou), součin, bod zvratu, tarif a uložení odpovědi jako dokumentu (před routerem), pak výpočty, nakonec malé řeči (jen bez modelu). */
-    val skills: List<Skill> = listOf(explain, statement, export, memory, followUp, selfUpdate, extension, phone, digest, rate, product, breakEven, tariff, document, quick, smallTalk)
+    /** Pořadí je jediné a popsané: vysvětlení (jen na „proč?“ po odpovědi jádra), výpis (jen s tabulkou z této konverzace), export výpisu (akce, vykoná aplikace), paměť (vlastní údaj má přednost), navazující otázka (jen s předchozí zprávou), samoúprava a rozšíření (akce, jen s GitHubem / v projektu), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), kurz ČNB (jen se zdrojem kurzů, před kalkulačkou), součin, bod zvratu, tarif, uložení odpovědi jako dokumentu a export výsledku (před routerem), pak výpočty, nakonec malé řeči (jen bez modelu). */
+    val skills: List<Skill> = listOf(explain, statement, export, memory, followUp, selfUpdate, extension, phone, digest, rate, product, breakEven, tariff, document, resultExport, quick, smallTalk)
 
     /** [only] = jen vybrané dovednosti (před routerem běží jen „navazující otázka“, ať se nemění směrování ostatních zpráv). */
     fun decide(t: Turn, only: Set<String>? = null): Decision {

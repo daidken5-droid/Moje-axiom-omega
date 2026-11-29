@@ -22,7 +22,7 @@ class MindTest {
         listOf("napiš mi e-mail šéfovi", "co je CV", "Operation Prato").forEach { assertEquals(Mind.Pass, Mind.decide(Mind.Turn(it, now)), it) }
     }
 
-    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("vysvětlení", "výpis", "export", "paměť", "navazující otázka", "samoúprava", "rozšíření", "telefon", "výtah", "kurz", "součin", "bod zvratu", "tarif", "dokument", "rychlé výpočty", "malé řeči"), Mind.skills.map { it.name })
+    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("vysvětlení", "výpis", "export", "paměť", "navazující otázka", "samoúprava", "rozšíření", "telefon", "výtah", "kurz", "součin", "bod zvratu", "tarif", "dokument", "export výsledku", "rychlé výpočty", "malé řeči"), Mind.skills.map { it.name })
 
     /** K3: malé řeči jen bez modelu – s modelem „ahoj“ patří rozhovoru s modelem. */
     @Test fun smallTalkOnlyWithoutModel() {
@@ -170,5 +170,15 @@ class MindTest {
         assertEquals(true, ((Mind.decide(Mind.Turn("převeď to jako PDF", now)) as Mind.Act).action as Mind.Action.SaveDocument).pdf)
         // tabulka / výpis jdou exportem tabulky, ne dokumentem
         for (q in listOf("ulož tabulku do pdf", "dej mi výpis do wordu")) assertTrue((Mind.decide(Mind.Turn(q, now)) as? Mind.Act)?.skill != "dokument", q)
+    }
+
+    /** K3: export zobrazeného výsledku (tabulky TÉTO konverzace) do CSV / Excelu – jádro rozhodne, aplikace uloží (dřív reflex v Ops.decide). */
+    @Test fun resultExportIsCoreDecision() {
+        assertIs<Mind.Action.ExportResult>((Mind.decide(Mind.Turn("ulož výsledek do excelu", now, resultIsTable = true)) as Mind.Act).action)
+        assertTrue((Mind.decide(Mind.Turn("ulož výsledek do excelu", now)) as? Mind.Act)?.skill != "export výsledku", "bez tabulky v této konverzaci se nic neexportuje")
+        // „vytvoř mi tabulku na svatbu“ je nová tabulka, ne export výsledku
+        assertTrue((Mind.decide(Mind.Turn("vytvoř mi tabulku na plánování svatby", now, resultIsTable = true)) as? Mind.Act)?.skill != "export výsledku")
+        // v projektu „ulož funkci do souboru app.js jako export“ je práce s kódem
+        assertTrue((Mind.decide(Mind.Turn("ulož export do souboru app.js", now, resultIsTable = true, inProject = true)) as? Mind.Act)?.skill != "export výsledku")
     }
 }
