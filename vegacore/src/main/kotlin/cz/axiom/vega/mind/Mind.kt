@@ -30,15 +30,21 @@ object Mind {
     class Attachment(val name: String, val text: () -> String?)
 
     /** Odkud odpověď pochází – uživatel i deník vidí, proč VEGA odpověděla zrovna takhle. */
-    enum class Source(val label: String) { VYPOCET("výpočet"), KALENDAR("kalendář"), NAHODA("náhoda"), RADA("rada – akce mimo VEGA"), MALE_RECI("malé řeči a otázky na VEGA"), VYTAH("výtah z textu"), PAMET("paměť – uložený údaj"), VYPIS("výpis z banky"), VYSVETLENI("vysvětlení předchozí odpovědi"), KURZ("kurz ČNB") }
+    enum class Source(val label: String) { VYPOCET("výpočet"), KALENDAR("kalendář"), NAHODA("náhoda"), RADA("rada – akce mimo VEGA"), MALE_RECI("malé řeči a otázky na VEGA"), VYTAH("výtah z textu"), PAMET("paměť – uložený údaj"), VYPIS("výpis z banky"), VYSVETLENI("vysvětlení předchozí odpovědi"), KURZ("kurz ČNB"), EXPORT("export tabulky do souboru") }
 
     sealed interface Decision
     /** Odpověď bez modelu: [text] k zobrazení (i s poznámkou o původu), [skill] kdo odpověděl, [why] proč právě on. */
     data class Answer(val text: String, val skill: String, val source: Source, val why: String) : Decision
+    /** Rozhodnutí o AKCI (uložit soubor…): jádro rozhodne co a proč, aplikace jen vykoná a ohlásí skutečný výsledek. */
+    data class Act(val action: Action, val skill: String, val source: Source, val why: String) : Decision
+    sealed interface Action {
+        /** Uložit [table] jako CSV pro český Excel; [base] = základ názvu souboru (vypis / kategorie / pravidelne-platby). */
+        data class SaveTable(val table: cz.axiom.vega.core.Value.Table, val base: String) : Action
+    }
     /** Jádro nerozhodlo – pokračuje dosavadní cesta v Ops (do dokončení K3). */
     data object Pass : Decision
 
-    interface Skill { val name: String; fun answer(t: Turn): Answer? }
+    interface Skill { val name: String; fun answer(t: Turn): Decision? }
 
     /** Telefonní akce, které VEGA nedělá (volat, budík, hudba…) – poctivá rada, nic se nespustí. */
     private val phone = object : Skill {
@@ -76,6 +82,27 @@ object Mind {
         override val name = "výpis"
         override fun answer(t: Turn) = t.table?.let { cz.axiom.vega.core.Statement.spendQuery(it, t.text, t.prev) }
             ?.let { Answer(it, name, Source.VYPIS, "dotaz na útraty nad výpisem zpracovaným v této konverzaci") }
+    }
+
+    /** „ulož pohyby / kategorie / pravidelné platby do Excelu“ nad výpisem z této konverzace (dřív Ops.exportFollowUp). Obecné „ulož to“ sem nepatří. */
+    private val export = object : Skill {
+        override val name = "export"
+        private val target = Regex("\\b(do|v|na|pro|jako)\\s+(excel\\w*|xlsx|csv|tabulk\\w*)|\\b(excel\\w*|csv)\\b")
+        private val verb = Regex("\\b(uloz|ulozit|exportuj|export|stahni|posli|poslat|dej|preved|prevest|chci|udelej|vytvor|potrebuju|muzes|hod)")
+        override fun answer(t: Turn): Decision? {
+            val tb = t.table ?: return null
+            if (tb.headers.none { cz.axiom.vega.base.Text.query(it).startsWith("castk") }) return null
+            val q = cz.axiom.vega.base.Text.query(t.text)
+            if (!target.containsMatchIn(q) || !verb.containsMatchIn(q)) return null
+            val st = cz.axiom.vega.core.Statement
+            val (out, base) = when {
+                Regex("kategori").containsMatchIn(q) -> st.categories(tb) to "kategorie"
+                Regex("pravideln|predplatn").containsMatchIn(q) -> st.recurring(tb) to "pravidelne-platby"
+                Regex("pohyb|transakc|\\bplatby|vypis|vsechn|\\bcel[yaeou]\\b|polozk|radk").containsMatchIn(q) -> tb to "vypis"
+                else -> return null }
+            if (out.rows.isEmpty()) return Answer("Tabulka „$base“ je prázdná – není co uložit.", name, Source.EXPORT, "pokyn k uložení prázdné tabulky")
+            return Act(Action.SaveTable(out, base), name, Source.EXPORT, "pokyn uložit „$base“ z výpisu zpracovaného v této konverzaci")
+        }
     }
 
     /** „kde bydlím?“, „jak se jmenuju?“ – z toho, co si uživatel nechal zapamatovat (bez modelu i bez sítě). */
@@ -136,8 +163,8 @@ object Mind {
         override fun answer(t: Turn) = if (!t.noModel) null else SmallTalk.answer(t.text, t.airgap)?.let { Answer(it, name, Source.MALE_RECI, "bez modelu: známá věta nebo otázka na VEGA") }
     }
 
-    /** Pořadí je jediné a popsané: vysvětlení (jen na „proč?“ po odpovědi jádra), výpis (jen s tabulkou z této konverzace), paměť (vlastní údaj má přednost), navazující otázka (jen s předchozí zprávou), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), kurz ČNB (jen se zdrojem kurzů, před kalkulačkou), pak výpočty, nakonec malé řeči (jen bez modelu). */
-    val skills: List<Skill> = listOf(explain, statement, memory, followUp, phone, digest, rate, quick, smallTalk)
+    /** Pořadí je jediné a popsané: vysvětlení (jen na „proč?“ po odpovědi jádra), výpis (jen s tabulkou z této konverzace), export výpisu (akce, vykoná aplikace), paměť (vlastní údaj má přednost), navazující otázka (jen s předchozí zprávou), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), kurz ČNB (jen se zdrojem kurzů, před kalkulačkou), pak výpočty, nakonec malé řeči (jen bez modelu). */
+    val skills: List<Skill> = listOf(explain, statement, export, memory, followUp, phone, digest, rate, quick, smallTalk)
 
     /** [only] = jen vybrané dovednosti (před routerem běží jen „navazující otázka“, ať se nemění směrování ostatních zpráv). */
     fun decide(t: Turn, only: Set<String>? = null): Decision {

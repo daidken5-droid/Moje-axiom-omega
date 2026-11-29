@@ -22,7 +22,7 @@ class MindTest {
         listOf("napiš mi e-mail šéfovi", "co je CV", "Operation Prato").forEach { assertEquals(Mind.Pass, Mind.decide(Mind.Turn(it, now)), it) }
     }
 
-    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("vysvětlení", "výpis", "paměť", "navazující otázka", "telefon", "výtah", "kurz", "rychlé výpočty", "malé řeči"), Mind.skills.map { it.name })
+    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("vysvětlení", "výpis", "export", "paměť", "navazující otázka", "telefon", "výtah", "kurz", "rychlé výpočty", "malé řeči"), Mind.skills.map { it.name })
 
     /** K3: malé řeči jen bez modelu – s modelem „ahoj“ patří rozhovoru s modelem. */
     @Test fun smallTalkOnlyWithoutModel() {
@@ -77,5 +77,22 @@ class MindTest {
         assertTrue(off.text.startsWith("Kurz offline neznám"), off.text)
         // bez zdroje kurzů (jiná cesta než rozhovor) dovednost mlčí a rozhoduje kalkulačka jako dřív
         assertTrue((Mind.decide(Mind.Turn("100 eur na koruny", now)) as? Mind.Answer)?.skill != "kurz")
+    }
+
+    /** K3: „ulož pohyby do Excelu“ – jádro ROZHODNE (akce s tabulkou a názvem), aplikace jen VYKONÁ uložení; dřív celé v Ops.exportFollowUp. */
+    @Test fun exportIsDecidedByCoreExecutedByApp() {
+        val tb = cz.axiom.vega.core.Value.Table(listOf("Datum", "Částka", "Popis"), listOf(listOf("1. 11. 2026", "-250,00", "Albert"), listOf("3. 11. 2026", "-99,00", "Netflix")))
+        val act = assertIs<Mind.Act>(Mind.decide(Mind.Turn("ulož pohyby do Excelu", now, table = tb)))
+        assertEquals("export", act.skill); assertEquals(Mind.Source.EXPORT, act.source)
+        assertEquals("vypis", (act.action as Mind.Action.SaveTable).base); assertEquals(tb, act.action.table)
+        assertEquals("kategorie", ((Mind.decide(Mind.Turn("exportuj kategorie do csv", now, table = tb)) as Mind.Act).action as Mind.Action.SaveTable).base)
+        // obecné „ulož mi to do Excelu“ = zobrazený výsledek (jiná cesta), tabulka bez částek = není to výpis, bez tabulky nic
+        assertTrue(Mind.decide(Mind.Turn("ulož mi to do Excelu", now, table = tb), only = setOf("export")) == Mind.Pass)
+        val noAmounts = cz.axiom.vega.core.Value.Table(listOf("Jméno", "Město"), listOf(listOf("Pavel", "Brno")))
+        assertEquals(Mind.Pass, Mind.decide(Mind.Turn("ulož pohyby do Excelu", now, table = noAmounts), only = setOf("export")))
+        assertEquals(Mind.Pass, Mind.decide(Mind.Turn("ulož pohyby do Excelu", now), only = setOf("export")))
+        // prázdná tabulka: rovnou poctivá odpověď, nic se neukládá
+        val empty = cz.axiom.vega.core.Value.Table(listOf("Datum", "Částka"), emptyList())
+        assertIs<Mind.Answer>(Mind.decide(Mind.Turn("ulož pohyby do Excelu", now, table = empty))).let { assertTrue(it.text.contains("prázdná"), it.text) }
     }
 }

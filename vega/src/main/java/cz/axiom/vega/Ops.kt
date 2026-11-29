@@ -815,24 +815,17 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
     fun tableCsv(v: Value.Table): ByteArray = cz.axiom.vega.core.ExcelCsv.bytes(v, csvDelimiter())
 
     /** „ulož mi to do Excelu / pošli kategorie jako CSV“ po zpracovaném výpisu v tomto chatu → soubor bez modelu. */
-    private fun exportFollowUp(chat: String?, tb: Value.Table, text: String): Boolean {
-        val q = cz.axiom.vega.base.Text.fold(text).lowercase()
-        if (!Regex("\\b(do|v|na|pro|jako)\\s+(excel\\w*|xlsx|csv|tabulk\\w*)|\\b(excel\\w*|csv)\\b").containsMatchIn(q) ||
-            !Regex("\\b(uloz|ulozit|exportuj|export|stahni|posli|poslat|dej|preved|prevest|chci|udelej|vytvor|potrebuju|muzes|hod)").containsMatchIn(q)) return false
-        val (t, base) = when {
-            Regex("kategori").containsMatchIn(q) -> Statement.categories(tb) to "kategorie"
-            Regex("pravideln|predplatn").containsMatchIn(q) -> Statement.recurring(tb) to "pravidelne-platby"
-            Regex("pohyb|transakc|\\bplatby|vypis|vsechn|\\bcel[yaeou]\\b|polozk|radk").containsMatchIn(q) -> tb to "vypis"
-            else -> return false }  // obecné „ulož to“ = zobrazený výsledek (exportChat se Zkusit znovu)
-        if (t.rows.isEmpty()) { reply(chat, "Tabulka „$base“ je prázdná – není co uložit."); return true }
+    /** Vykonání rozhodnutí jádra „ulož tabulku“ (K3): uložit, zpětně ověřit počet řádků, ohlásit SKUTEČNÝ výsledek. */
+    private fun saveTable(chat: String?, act: cz.axiom.vega.mind.Mind.Act, t: Value.Table, base: String) {
         val n = t.rows.size
         val s = try { out.save("$base-${java.time.LocalDate.now()}.csv", "text/csv", tableCsv(t)).also { sv ->
                 val back = cz.axiom.vega.core.Csv.read(cz.axiom.vega.core.Encoding.decode(sv.local.readBytes())).rows.size
                 if (back != n) throw java.io.IOException("zpětně přečteno $back z $n řádků") }
-        } catch (e: java.io.IOException) { reply(chat, "Export se NEPODAŘIL: ${e.message?.take(160)}. Tabulka zůstala v chatu – zkus to znovu."); return true }
+        } catch (e: java.io.IOException) { reply(chat, "Export se NEPODAŘIL: ${e.message?.take(160)}. Tabulka zůstala v chatu – zkus to znovu."); note { selftune.routed("jádro: ${act.skill} – nepodařilo se") }; return }
         reply(chat, "Uloženo: **${s.name}** – ${cz.axiom.vega.base.Text.plural(n, "řádek", "řádky", "řádků")} pro Excel (středník, desetinná čárka, čeština)${if (s.public != null) "; najdeš ho ve Stažené/VEGA" else ""}. Otevři ho v Excelu nebo Tabulkách Google.",
             JSONObject().put("type", "file").put("name", s.name))
-        return true
+        note { selftune.routed("jádro: ${act.skill} (${act.source.label})") }
+        if (chat != null) kv.write("mind/last/$chat", JSONObject().put("skill", act.skill).put("source", act.source.name).put("why", act.why).toString())
     }
 
     fun exportValue(runId: String, step: Int): JSONObject {
@@ -927,9 +920,12 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
         val lastTable = if (msgAtt.isEmpty()) lastRunIn(chatId)?.results?.firstOrNull()?.value as? Value.Table else null
         // předchozí otázka v tomto chatu (pro „a v říjnu?“, „a za benzín?“) – aktuální zpráva už je v historii jako poslední
         val prevQ = if (lastTable != null && chatId != null) prevUserText(chatId) else null
-        lastTable?.let { tb -> cz.axiom.vega.mind.Mind.decide(cz.axiom.vega.mind.Mind.Turn(text, prev = prevQ, table = tb), only = setOf("výpis")) as? cz.axiom.vega.mind.Mind.Answer }
-            ?.let { a -> mindReply(chatId, a); return }
-        if (lastTable != null && lastTable.headers.any { cz.axiom.vega.base.Text.fold(it).lowercase().startsWith("castk") } && exportFollowUp(chatId, lastTable, text)) { note { selftune.routed("export výpisu") }; return }
+        // jádro rozhodne (útraty z tabulky / uložit do Excelu), aplikace vykoná (K3: dřív samostatný reflex exportFollowUp)
+        when (val d = lastTable?.let { tb -> cz.axiom.vega.mind.Mind.decide(cz.axiom.vega.mind.Mind.Turn(text, prev = prevQ, table = tb), only = setOf("výpis", "export")) }) {
+            is cz.axiom.vega.mind.Mind.Answer -> { mindReply(chatId, d); return }
+            is cz.axiom.vega.mind.Mind.Act -> when (val ac = d.action) { is cz.axiom.vega.mind.Mind.Action.SaveTable -> { saveTable(chatId, d, ac.table, ac.base); return } }
+            else -> {}
+        }
         // „kde bydlím?“ / „jak se jmenuju?“ – z paměti, bez modelu i bez sítě (dřív „na tohle potřebuji model v cloudu“)
         // „kde bydlím?“ (paměť) a „a zítra?“ (navazující otázka) – kognitivní jádro před routerem, jen tyto dvě dovednosti (K3)
         if (msgAtt.isEmpty()) {
