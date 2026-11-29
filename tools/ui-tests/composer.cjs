@@ -68,6 +68,11 @@ assert.equal(run("chatPlain([{role:'user',text:'kolik je 2+2'},{role:'vega',text
 assert.equal(run("plainText('Padla 4.\\n\\n_(náhodně v telefonu, bez modelu)_')"), 'Padla 4.');
 // neděle 29. 11.: nabídka „+“ nesmí zamlčet Word a Excel (Extract je čte, výběr souborů je bere – */*)
 { run('globalThis.__realSheet=sheet; sheet=h=>{globalThis.__sheet=h}'); run('plusSheet()'); const html=run('globalThis.__sheet'); run('sheet=globalThis.__realSheet'); assert.match(html,/Word/); assert.match(html,/Excel/); }
+// neděle 29. 11.: přehled kompatibility tvrdil „Pixel 9a nemá IR vysílač“ na každém telefonu – teď podle skutečného hardwaru
+for (const ir of [false, true]) { mock.hwCapabilities={nfc:true,nfcOn:true,hce:true,ble:true,ir}; mock.hwJson={cards:[]};
+  run('globalThis.__realSheet=sheet; sheet=h=>{globalThis.__sheet=h}'); run('hardwareSheet()'); const hw=run('globalThis.__sheet'); run('sheet=globalThis.__realSheet');
+  assert.doesNotMatch(hw,/Pixel 9a/); assert.match(hw, ir ? /telefon má IR vysílač/ : /telefon nemá IR vysílač/); }
+delete mock.hwCapabilities; delete mock.hwJson;
 // feature freeze: úvod max 6 akcí; Hardware/WiFi/Projekty nejsou v „+“ ani v menu
 mock.home={buttons:[1,2,3,4,5,6,7].map(i=>({id:'b'+i,name:'Tlačítko '+i,inputKind:'BYTES'})),engine:true,project:{name:'P'}};run("S.space={kind:'chat',id:'c0'}");
 assert.ok((run('emptyState()').match(/data-act="(runBtn|say|pick|findDocs|freeSetup|pickModel)"/g)||[]).length<=6,'úvod má mít nejvýš 6 akcí');

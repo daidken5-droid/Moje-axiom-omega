@@ -366,6 +366,7 @@ class MainActivity : ComponentActivity() {
             .put("nfc", nfc != null).put("nfcOn", nfc?.isEnabled == true)
             .put("hce", pm.hasSystemFeature(android.content.pm.PackageManager.FEATURE_NFC_HOST_CARD_EMULATION))
             .put("ble", pm.hasSystemFeature(android.content.pm.PackageManager.FEATURE_BLUETOOTH_LE))
+            .put("ir", pm.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CONSUMER_IR)) // přehled kompatibility podle skutečného telefonu
     }
 
     /** Diagnostika AKTUÁLNÍHO připojení – lokální, funguje i bez internetu. */

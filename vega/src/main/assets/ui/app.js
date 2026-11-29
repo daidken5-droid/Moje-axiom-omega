@@ -368,7 +368,7 @@ function hardwareSheet() {
       <tr><td>Bluetooth LE: hledání + RSSI</td><td>${caps.ble ? 'hotovo' : 'telefon nemá BLE'}</td></tr>
       <tr><td>BLE připojení + GATT služby</td><td>chystá se</td></tr>
       <tr><td>USB / sériový terminál</td><td>jen s doloženým adaptérem (zatím ne)</td></tr>
-      <tr><td>Infračervené ovládání</td><td>Pixel 9a nemá IR vysílač</td></tr>
+      <tr><td>Infračervené ovládání</td><td>${caps.ir ? 'telefon má IR vysílač – ovládání zatím ne' : 'telefon nemá IR vysílač'}</td></tr>
       <tr><td>Sub-GHz, 125 kHz RFID, iButton, GPIO</td><td>potřebuje externí hardware (zatím ne)</td></tr></table>
       <p class="note">Samotná detekce USB/BLE zařízení nezaručuje podporu konkrétní operace – proto je zde přehled.</p>
     </details>`, true);
