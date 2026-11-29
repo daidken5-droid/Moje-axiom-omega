@@ -504,5 +504,5 @@ SHA-256 `dc5df2fdef6ffc7574f0a0357d35c8e0fdbca5e624c95de6a898948a25e31240` (CI #
 Telefon: **NEOVĚŘENO** – nic z dneška neprošlo skutečným telefonem. Hlavně ověřit: „proč?“ po výpočtu, „100 eur na koruny“ (online i Bez sítě),
 „ulož pohyby do Excelu“ po výpisu (soubor ve Stažené/VEGA), dočasný chat „kolik je 17 * 23“ (přesně, bez modelu), IR řádek jen na telefonu s IR.
 
-Návrhy (soudržnost) místo funkcí: (1) zbytek `Ops.decide` (bod zvratu, tarif, důkazy) jako dovednosti jádra s akcemi `Act` – stav kalkulace
+Návrhy (soudržnost) místo funkcí: (1) zbytek přímých výpočtů v Ops (bod zvratu, tarif, důkazy – v noci 29./30. 11. hotovo) jako dovednosti jádra s akcemi `Act` – stav kalkulace
 v obratu, ne v kv; (2) router jako poslední dovednost jádra (cíl „rozhodovací místa 2“); (3) P5 – jeden přepínač Bez sítě, druhé místo jen odkaz.

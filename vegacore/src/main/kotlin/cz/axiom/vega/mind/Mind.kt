@@ -36,7 +36,11 @@ object Mind {
                     /** Samoúpravy jsou nastavené (GitHub) – jen pak „vylepši se: …“ spustí úpravu aplikace. */
                     val canSelfUpdate: Boolean = false,
                     /** Poslední výsledek TÉTO konverzace je tabulka (export do CSV / Excelu má co uložit). */
-                    val resultIsTable: Boolean = false)
+                    val resultIsTable: Boolean = false,
+                    /** Doklady rozpracovaného hodnocení pravdivosti v této konverzaci (null = žádné). */
+                    val evidence: List<cz.axiom.vega.core.Evidence.Doc>? = null,
+                    /** Přílohy zprávy jako doklady: počet hned, text až při potřebě (čtení PDF / OCR je drahé). */
+                    val attachedDocs: Pair<Int, () -> List<cz.axiom.vega.core.Evidence.Doc>>? = null)
     /** Stav uložený aplikací (kalkulace) a jak je starý – jádro samo rozhodne, zda na něj ještě navázat. */
     data class Saved<T>(val value: T, val ageMs: Long, val sameChat: Boolean = false)
     /** Jak aplikace uloží kalkulaci: NONE = nic, PARTIAL = jen údaje (bez zrcadla v paměti), FULL = údaje + konverzace + zrcadlo v Paměti. */
@@ -44,7 +48,7 @@ object Mind {
     class Attachment(val name: String, val text: () -> String?)
 
     /** Odkud odpověď pochází – uživatel i deník vidí, proč VEGA odpověděla zrovna takhle. */
-    enum class Source(val label: String) { VYPOCET("výpočet"), KALENDAR("kalendář"), NAHODA("náhoda"), RADA("rada – akce mimo VEGA"), MALE_RECI("malé řeči a otázky na VEGA"), VYTAH("výtah z textu"), PAMET("paměť – uložený údaj"), VYPIS("výpis z banky"), VYSVETLENI("vysvětlení předchozí odpovědi"), KURZ("kurz ČNB"), EXPORT("export tabulky do souboru"), KALKULACE("kalkulace uložená v této práci"), MODEL("jazykový model – volná odpověď"), APLIKACE("úprava aplikace VEGA") }
+    enum class Source(val label: String) { VYPOCET("výpočet"), KALENDAR("kalendář"), NAHODA("náhoda"), RADA("rada – akce mimo VEGA"), MALE_RECI("malé řeči a otázky na VEGA"), VYTAH("výtah z textu"), PAMET("paměť – uložený údaj"), VYPIS("výpis z banky"), VYSVETLENI("vysvětlení předchozí odpovědi"), KURZ("kurz ČNB"), EXPORT("export tabulky do souboru"), KALKULACE("kalkulace uložená v této práci"), MODEL("jazykový model – volná odpověď"), APLIKACE("úprava aplikace VEGA"), DUKAZY("hodnocení doložení z tvých dokladů") }
 
     sealed interface Decision
     /** Odpověď bez modelu: [text] k zobrazení (i s poznámkou o původu), [skill] kdo odpověděl, [why] proč právě on. */
@@ -67,6 +71,8 @@ object Mind {
         data class SaveDocument(val pdf: Boolean) : Action
         /** Uložit poslední výsledek (tabulku) této konverzace jako CSV pro Excel. */
         data object ExportResult : Action
+        /** Hodnocení pravdivosti: [previous] = doklady rozpracovaného hodnocení (null = nové), [added] = nové doklady; aplikace ohodnotí, uloží a ukáže změnu. */
+        data class Evidence(val previous: List<cz.axiom.vega.core.Evidence.Doc>?, val added: List<cz.axiom.vega.core.Evidence.Doc>) : Action
         data class EconTable(val unit: cz.axiom.vega.core.Econ.Unit, val qtys: List<Double>) : Action
     }
     /** Jádro nerozhodlo – pokračuje dosavadní cesta v Ops (do dokončení K3). */
@@ -238,6 +244,24 @@ object Mind {
         }
     }
 
+    /** „Je to pravdivé?“ s ≥ 2 texty (přílohy nebo bloky oddělené „---“), nebo další doklad k rozpracovanému hodnocení. */
+    private val evidence = object : Skill {
+        override val name = "důkazy"
+        override fun answer(t: Turn): Decision? {
+            val e = cz.axiom.vega.core.Evidence
+            val blocks = t.text.split(Regex("\\n-{3,}\\n")).drop(1).filter { it.isNotBlank() }
+            val nAtt = t.attachedDocs?.first ?: 0
+            val count = nAtt + blocks.size
+            val start = count >= 2 && e.isQuestion(t.text)
+            val add = t.evidence != null && count > 0 && (e.isAddition(t.text) || e.isQuestion(t.text))
+            if (!start && !add) return null
+            val offset = t.evidence?.size ?: 0  // číslování jako dřív: navazuje na uložené doklady
+            val added = (t.attachedDocs?.second?.invoke() ?: emptyList()) + blocks.mapIndexed { i, b -> cz.axiom.vega.core.Evidence.Doc("text ${offset + nAtt + i + 1}", b.trim()) }
+            return Act(Action.Evidence(if (start) null else t.evidence, added), name, Source.DUKAZY,
+                if (start) "otázka na pravdivost s ${count} doklady" else "další doklad k rozpracovanému hodnocení")
+        }
+    }
+
     /** „vylepši se: …“, „uprav aplikaci, aby …“, „změň sebe – …“ – jen se samoúpravami a jen když jde o VEGU („Uprav aplikaci Word…“ je běžná prosba). */
     private val selfUpdate = object : Skill {
         override val name = "samoúprava"
@@ -300,8 +324,8 @@ object Mind {
         override fun answer(t: Turn) = if (!t.noModel) null else SmallTalk.answer(t.text, t.airgap)?.let { Answer(it, name, Source.MALE_RECI, "bez modelu: známá věta nebo otázka na VEGA") }
     }
 
-    /** Pořadí je jediné a popsané: vysvětlení (jen na „proč?“ po odpovědi jádra), výpis (jen s tabulkou z této konverzace), export výpisu (akce, vykoná aplikace), paměť (vlastní údaj má přednost), navazující otázka (jen s předchozí zprávou), samoúprava a rozšíření (akce, jen s GitHubem / v projektu), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), kurz ČNB (jen se zdrojem kurzů, před kalkulačkou), součin, bod zvratu, tarif, uložení odpovědi jako dokumentu a export výsledku (před routerem), pak výpočty, nakonec malé řeči (jen bez modelu). */
-    val skills: List<Skill> = listOf(explain, statement, export, memory, followUp, selfUpdate, extension, phone, digest, rate, product, breakEven, tariff, document, resultExport, quick, smallTalk)
+    /** Pořadí je jediné a popsané: vysvětlení (jen na „proč?“ po odpovědi jádra), výpis (jen s tabulkou z této konverzace), export výpisu (akce, vykoná aplikace), paměť (vlastní údaj má přednost), navazující otázka (jen s předchozí zprávou), důkazy (≥ 2 doklady), samoúprava a rozšíření (akce, jen s GitHubem / v projektu), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), kurz ČNB (jen se zdrojem kurzů, před kalkulačkou), součin, bod zvratu, tarif, uložení odpovědi jako dokumentu a export výsledku (před routerem), pak výpočty, nakonec malé řeči (jen bez modelu). */
+    val skills: List<Skill> = listOf(explain, statement, export, memory, followUp, evidence, selfUpdate, extension, phone, digest, rate, product, breakEven, tariff, document, resultExport, quick, smallTalk)
 
     /** [only] = jen vybrané dovednosti (před routerem běží jen „navazující otázka“, ať se nemění směrování ostatních zpráv). */
     fun decide(t: Turn, only: Set<String>? = null): Decision {

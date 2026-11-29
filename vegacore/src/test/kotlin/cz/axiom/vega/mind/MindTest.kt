@@ -22,7 +22,7 @@ class MindTest {
         listOf("napiš mi e-mail šéfovi", "co je CV", "Operation Prato").forEach { assertEquals(Mind.Pass, Mind.decide(Mind.Turn(it, now)), it) }
     }
 
-    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("vysvětlení", "výpis", "export", "paměť", "navazující otázka", "samoúprava", "rozšíření", "telefon", "výtah", "kurz", "součin", "bod zvratu", "tarif", "dokument", "export výsledku", "rychlé výpočty", "malé řeči"), Mind.skills.map { it.name })
+    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("vysvětlení", "výpis", "export", "paměť", "navazující otázka", "důkazy", "samoúprava", "rozšíření", "telefon", "výtah", "kurz", "součin", "bod zvratu", "tarif", "dokument", "export výsledku", "rychlé výpočty", "malé řeči"), Mind.skills.map { it.name })
 
     /** K3: malé řeči jen bez modelu – s modelem „ahoj“ patří rozhovoru s modelem. */
     @Test fun smallTalkOnlyWithoutModel() {
@@ -180,5 +180,26 @@ class MindTest {
         assertTrue((Mind.decide(Mind.Turn("vytvoř mi tabulku na plánování svatby", now, resultIsTable = true)) as? Mind.Act)?.skill != "export výsledku")
         // v projektu „ulož funkci do souboru app.js jako export“ je práce s kódem
         assertTrue((Mind.decide(Mind.Turn("ulož export do souboru app.js", now, resultIsTable = true, inProject = true)) as? Mind.Act)?.skill != "export výsledku")
+    }
+
+    /** K3: hodnocení důkazů (≥ 2 texty + otázka na pravdivost, nebo další doklad k rozpracovanému) – jádro rozhodne a sestaví doklady, aplikace ohodnotí a uloží. */
+    @Test fun evidenceIsCoreDecision() {
+        val q = "Je to pravdivé?\n---\nZpráva A: most se zřítil v pondělí.\n---\nZpráva B: most se zřítil v úterý."
+        val a = assertIs<Mind.Act>(Mind.decide(Mind.Turn(q, now)))
+        assertEquals("důkazy", a.skill)
+        val e = a.action as Mind.Action.Evidence
+        assertEquals(null, e.previous); assertEquals(listOf("text 1", "text 2"), e.added.map { it.name })
+        // jediný text bez rozpracovaného hodnocení = nic
+        assertTrue((Mind.decide(Mind.Turn("Je to pravdivé?\n---\nZpráva A", now)) as? Mind.Act)?.skill != "důkazy")
+        // další doklad k rozpracovanému hodnocení: číslování navazuje, předchozí doklady zůstávají
+        val prev = e.added
+        val add = (Mind.decide(Mind.Turn("Přidávám další doklad\n---\nZpráva C: policie potvrdila pondělí.", now, evidence = prev)) as Mind.Act).action as Mind.Action.Evidence
+        assertEquals(prev, add.previous); assertEquals(listOf("text 3"), add.added.map { it.name })
+        // přílohy se čtou až když je jasné, že jde o důkazy (čtení PDF je drahé)
+        var read = 0
+        val att = Mind.Turn("Nakolik je to doložené?", now, attachedDocs = 2 to { read++; listOf(cz.axiom.vega.core.Evidence.Doc("a.pdf", "x"), cz.axiom.vega.core.Evidence.Doc("b.pdf", "y")) })
+        assertEquals(listOf("a.pdf", "b.pdf"), ((Mind.decide(att) as Mind.Act).action as Mind.Action.Evidence).added.map { it.name })
+        Mind.decide(Mind.Turn("shrň mi to", now, attachedDocs = 2 to { read++; emptyList() }))
+        assertEquals(1, read)
     }
 }

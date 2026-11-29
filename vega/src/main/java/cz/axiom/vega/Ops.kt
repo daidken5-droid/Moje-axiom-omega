@@ -937,15 +937,19 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
         val lastTable = if (msgAtt.isEmpty()) lastRunIn(chatId)?.results?.firstOrNull()?.value as? Value.Table else null
         // K4: JEDNO volání jádra před routerem se sdíleným kontextem obratu – tabulka výpisu, předchozí zpráva, paměť, poslední rozhodnutí.
         // Dřív dvě volání, každé s useknutým kontextem (výpis/export bez paměti, paměť/navazování bez tabulky).
-        if (msgAtt.isEmpty()) {
+        // s přílohou jen dovednosti, které dřív běžely v Ops.decide bez ohledu na přílohy (důkazy z příloh, kalkulace, akce)
+        run {
             val scope = scopeOf(ws); val tk = tariffKey(scope); val ek = econKey(scope)
+            val evDocs = msgAtt.filter { !it.name.endsWith(".csv", true) && !it.name.endsWith(".tsv", true) }
             val turn = cz.axiom.vega.mind.Mind.Turn(text, prev = chatId?.let { prevUserText(it) }, table = lastTable,
                 recall = { q -> memory.recall(q, ws?.let { "project:${it.root.name}" }) }, last = lastCore,
                 tariff = kv.read(tk)?.let { cz.axiom.vega.core.Econ.Tariff.parse(it) }?.let { cz.axiom.vega.mind.Mind.Saved(it, System.currentTimeMillis() - kv.modified(tk)) },
                 econ = kv.read(ek)?.let { cz.axiom.vega.core.Econ.Unit.parse(it) }?.let { cz.axiom.vega.mind.Mind.Saved(it, System.currentTimeMillis() - kv.modified(ek), sameChat = kv.read("$ek.chat") == (chatId ?: "temp")) },
-                inProject = scope != "global", canSelfUpdate = vault.has("github"), resultIsTable = lastRunIn(chatId)?.last is Value.Table)
+                inProject = scope != "global", canSelfUpdate = vault.has("github"), resultIsTable = lastRunIn(chatId)?.last is Value.Table,
+                evidence = kv.read(evidenceKey(chatId))?.let { runCatching { JSONArray(it) }.getOrNull() }?.let { EvidenceCards.docsOf(it) },
+                attachedDocs = evDocs.size to { evDocs.map { evidenceDoc(it) } })
             // jádro rozhodne (útraty z tabulky, uložit do Excelu, „proč?“, „kde bydlím?“, „a zítra?“), aplikace vykoná
-            when (val d = cz.axiom.vega.mind.Mind.decide(turn, only = setOf("vysvětlení", "výpis", "export", "paměť", "navazující otázka", "samoúprava", "rozšíření", "součin", "bod zvratu", "tarif", "dokument", "export výsledku"))) {
+            when (val d = cz.axiom.vega.mind.Mind.decide(turn, only = if (msgAtt.isEmpty()) setOf("vysvětlení", "výpis", "export", "paměť", "navazující otázka", "samoúprava", "rozšíření", "součin", "bod zvratu", "tarif", "dokument", "export výsledku", "důkazy") else setOf("důkazy", "samoúprava", "rozšíření", "součin", "bod zvratu", "tarif", "dokument", "export výsledku"))) {
                 is cz.axiom.vega.mind.Mind.Answer -> { mindReply(chatId, d); return }
                 is cz.axiom.vega.mind.Mind.Act -> when (val ac = d.action) {
                     is cz.axiom.vega.mind.Mind.Action.SaveTable -> { saveTable(chatId, d, ac.table, ac.base); return }
@@ -956,13 +960,19 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
                     cz.axiom.vega.mind.Mind.Action.SaveExtension -> { note { selftune.routed("jádro: ${d.skill} (${d.source.label})") }; rememberDecision(chatId, d.skill, d.source, d.why); saveExtension(chatId, ws ?: throw ToolError("Není otevřený žádný projekt.")); return }
                     is cz.axiom.vega.mind.Mind.Action.SaveDocument -> if (saveLastAsDocument(chatId, ac.pdf)) { note { selftune.routed("jádro: ${d.skill} (${d.source.label})") }; rememberDecision(chatId, d.skill, d.source, d.why); return }
                     cz.axiom.vega.mind.Mind.Action.ExportResult -> { val r = lastRunIn(chatId) ?: return; note { selftune.routed("jádro: ${d.skill} (${d.source.label})") }; rememberDecision(chatId, d.skill, d.source, d.why); exportChat(chatId, r.id); return }
+                    is cz.axiom.vega.mind.Mind.Action.Evidence -> {
+                        val docs = (ac.previous ?: emptyList()) + ac.added
+                        kv.write(evidenceKey(chatId), EvidenceCards.docsJson(docs).toString())
+                        val a = cz.axiom.vega.core.Evidence.assess(docs)
+                        val change = EvidenceCards.changes(ac.previous?.let { cz.axiom.vega.core.Evidence.assess(it) }, a)
+                        mindReply(chatId, cz.axiom.vega.mind.Mind.Answer((if (change.isNotEmpty()) "Změna hodnocení po novém dokladu – " + change.joinToString("; ") + ".\n\n" else "") + cz.axiom.vega.core.Evidence.render(a), d.skill, d.source, d.why),
+                            EvidenceCards.evidenceCard(a)); return }
                     is cz.axiom.vega.mind.Mind.Action.EconTable -> { econCsv(chatId, scope, ac.unit, ac.qtys, ws); note { selftune.routed("jádro: ${d.skill} (${d.source.label})") }; return }
                     is cz.axiom.vega.mind.Mind.Action.Remember -> { if (ac.slot == "tarif") kv.write(tk, ac.json); mindReply(chatId, cz.axiom.vega.mind.Mind.Answer(ac.text, d.skill, d.source, d.why)); return }
                 }
                 cz.axiom.vega.mind.Mind.Pass -> {}
             }
         }
-        if (decide(chatId, text, ws)) { note { selftune.routed("přímý výpočet/důkazy/export") }; return }
         val intent = Router.route(text, Router.Ctx(msgAtt.isNotEmpty(), lastAttachment()?.name, ws != null, lastRunIn(chatId) != null, procedures, msgAtt.size, learned = tuning.active()))
         note { selftune.routed(SelfTune.area(intent)) }
         if (followUp != null) retune()
@@ -1829,28 +1839,6 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
     private fun tariffKey(scope: String) = "tariff/${scope.replace(':', '_')}.json"
     private fun evidenceKey(chat: String?) = "evidence/${chat ?: "temp"}.json"
 
-    /** true = vyřízeno bez modelu. Parametry se drží v rozsahu projektu (jiný projekt má vlastní). */
-    private fun decide(chat: String?, text: String, ws: Workspace?): Boolean {
-        val scope = scopeOf(ws)
-        // důkazy: ≥ 2 texty a otázka na pravdivost, nebo další doklad k rozpracovanému hodnocení
-        val ev = kv.read(evidenceKey(chat))?.let { runCatching { JSONArray(it) }.getOrNull() }
-        val blocks = text.split(Regex("\\n-{3,}\\n")).drop(1).filter { it.isNotBlank() }
-        val newDocs = msgAtt.filter { !it.name.endsWith(".csv", true) && !it.name.endsWith(".tsv", true) }.map { evidenceDoc(it) } + blocks.mapIndexed { i, b -> cz.axiom.vega.core.Evidence.Doc("text ${(ev?.length() ?: 0) + msgAtt.size + i + 1}", b.trim()) }
-        val start = newDocs.size >= 2 && cz.axiom.vega.core.Evidence.isQuestion(text)
-        val add = ev != null && newDocs.isNotEmpty() && (cz.axiom.vega.core.Evidence.isAddition(text) || cz.axiom.vega.core.Evidence.isQuestion(text))
-        if (start || add) {
-            val prev = if (start) null else ev
-            val docs = EvidenceCards.docsOf(prev) + newDocs
-            kv.write(evidenceKey(chat), EvidenceCards.docsJson(docs).toString())
-            val before = prev?.let { cz.axiom.vega.core.Evidence.assess(docs.dropLast(newDocs.size)) }
-            val a = cz.axiom.vega.core.Evidence.assess(docs)
-            val change = EvidenceCards.changes(before, a)
-            reply(chat, (if (change.isNotEmpty()) "Změna hodnocení po novém dokladu – " + change.joinToString("; ") + ".\n\n" else "") + cz.axiom.vega.core.Evidence.render(a),
-                EvidenceCards.evidenceCard(a))
-            return true
-        }
-        return false
-    }
 
     /** Tlačítko „Smazat celou paměť“: každý záznam přes forget (náhrobky – nevrátí se ze shrnutí). Vrací počet smazaných. */
     fun memoryClear(): Int = memory.all().map { it.id }.sumOf { memory.forget(it).size }
