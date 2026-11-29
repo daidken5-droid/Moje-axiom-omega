@@ -76,7 +76,7 @@ samoúpravy aplikace, projekty s kódem, rozšíření.
 | P2 | Přiložit soubor | úvod, „+“ | ponechat „+“ (u pole), úvod jen jako nápověda |
 | P3 | Čtení NFC štítku | „+ › Pokročilé“, Hardware, chat | jen Hardware + chat |
 | P4 | WiFi audit | Nastavení › Pro pokročilé, Hardware | jen Hardware |
-| P5 | Režim Bez sítě | „Kdo odpovídá“, Nastavení | jeden přepínač, druhé místo odkaz |
+| P5 | Režim Bez sítě | ~~„Kdo odpovídá“, Nastavení~~ → jen „VEGA ▾ › Soukromí“, v Nastavení poznámka (29. 11. noc hotovo; i Veřejný web) | – |
 | P6 | Dočasný chat | ~~menu, „Kdo odpovídá“~~ → jen menu (29. 11. hotovo) | – |
 | P7 | Nastavení | menu, avatar, „Vlastní server a klíče…“ | menu + avatar (běžný vzor), třetí odkaz zrušit |
 

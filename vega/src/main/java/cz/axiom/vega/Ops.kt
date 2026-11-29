@@ -406,7 +406,7 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
         override val cancel = this@Ops.cancel
         override fun fetch(url: String): String {
             if (settings.airgap) throw ToolError(cz.axiom.vega.core.AirgapText.msg(), true)
-            if (!settings.webAllowed) throw ToolError("Veřejný web je vypnutý (Nastavení → Veřejný web).", true)
+            if (!settings.webAllowed) throw ToolError("Veřejný web je vypnutý – zapneš ho nahoře: klepni na „VEGA ▾“ → Veřejný web.", true)
             return Web.fetchText(url, 20_000)
         }
         override fun index(query: String, limit: Int) = this@Ops.index.search(query, limit)
