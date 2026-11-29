@@ -921,12 +921,17 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
         // K4: JEDNO volání jádra před routerem se sdíleným kontextem obratu – tabulka výpisu, předchozí zpráva, paměť, poslední rozhodnutí.
         // Dřív dvě volání, každé s useknutým kontextem (výpis/export bez paměti, paměť/navazování bez tabulky).
         if (msgAtt.isEmpty()) {
+            val tk = tariffKey(scopeOf(ws))
             val turn = cz.axiom.vega.mind.Mind.Turn(text, prev = chatId?.let { prevUserText(it) }, table = lastTable,
-                recall = { q -> memory.recall(q, ws?.let { "project:${it.root.name}" }) }, last = lastCore)
+                recall = { q -> memory.recall(q, ws?.let { "project:${it.root.name}" }) }, last = lastCore,
+                tariff = kv.read(tk)?.let { cz.axiom.vega.core.Econ.Tariff.parse(it) }?.let { cz.axiom.vega.mind.Mind.Saved(it, System.currentTimeMillis() - kv.modified(tk)) })
             // jádro rozhodne (útraty z tabulky, uložit do Excelu, „proč?“, „kde bydlím?“, „a zítra?“), aplikace vykoná
-            when (val d = cz.axiom.vega.mind.Mind.decide(turn, only = setOf("vysvětlení", "výpis", "export", "paměť", "navazující otázka", "součin"))) {
+            when (val d = cz.axiom.vega.mind.Mind.decide(turn, only = setOf("vysvětlení", "výpis", "export", "paměť", "navazující otázka", "tarif", "součin"))) {
                 is cz.axiom.vega.mind.Mind.Answer -> { mindReply(chatId, d); return }
-                is cz.axiom.vega.mind.Mind.Act -> when (val ac = d.action) { is cz.axiom.vega.mind.Mind.Action.SaveTable -> { saveTable(chatId, d, ac.table, ac.base); return } }
+                is cz.axiom.vega.mind.Mind.Act -> when (val ac = d.action) {
+                    is cz.axiom.vega.mind.Mind.Action.SaveTable -> { saveTable(chatId, d, ac.table, ac.base); return }
+                    is cz.axiom.vega.mind.Mind.Action.Remember -> { if (ac.slot == "tarif") kv.write(tk, ac.json); mindReply(chatId, cz.axiom.vega.mind.Mind.Answer(ac.text, d.skill, d.source, d.why)); return }
+                }
                 cz.axiom.vega.mind.Mind.Pass -> {}
             }
         }
@@ -1823,14 +1828,6 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
             if (cz.axiom.vega.core.Econ.isInsisting(text) && cz.axiom.vega.core.Econ.claim(text) != 0 || cz.axiom.vega.core.Econ.isInsisting(text) && Regex("(?iu)plus|zisk|vyděl|ztrát").containsMatchIn(text)) {
                 cz.axiom.vega.core.Econ.unitAnswer(econ, cz.axiom.vega.core.Econ.claim(text).takeIf { it != 0 } ?: 1, insisting = true)?.let { reply(chat, it.text, econCard(econ, it)); return true }
             }
-        }
-        // tarif
-        val tariff = kv.read(tariffKey(scope))?.let { cz.axiom.vega.core.Econ.Tariff.parse(it) }
-        // navázání na uložený tarif jen čerstvě (30 min) a s číslem / měsíci – „Jak vrátit zboží?“ za hodinu není dotaz na tarif
-        val tariffFresh = tariff != null && System.currentTimeMillis() - kv.modified(tariffKey(scope)) < 30 * 60_000L && Regex("(?iu)\\d|měsíc|tarif").containsMatchIn(text)
-        if (cz.axiom.vega.core.Econ.isTariffQuestion(text) || tariffFresh && (Regex("(?iu)tarif|ročn|předplat|členst|vrát|refund|poměrn|závaz|výpověd").containsMatchIn(text) || Regex("(?iu)(používat|platit|potřebovat)\\s+(ho|to|je)?\\s*\\d+\\s*měsíc").containsMatchIn(text))) {
-            cz.axiom.vega.core.Econ.parseTariff(text, if (cz.axiom.vega.core.Econ.isTariffQuestion(text) && Regex("\\d").containsMatchIn(text)) null else tariff)?.let { t ->
-                kv.write(tariffKey(scope), t.json()); reply(chat, cz.axiom.vega.core.Econ.tariffAnswer(t)); return true }
         }
         // důkazy: ≥ 2 texty a otázka na pravdivost, nebo další doklad k rozpracovanému hodnocení
         val ev = kv.read(evidenceKey(chat))?.let { runCatching { JSONArray(it) }.getOrNull() }

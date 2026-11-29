@@ -22,7 +22,7 @@ class MindTest {
         listOf("napiš mi e-mail šéfovi", "co je CV", "Operation Prato").forEach { assertEquals(Mind.Pass, Mind.decide(Mind.Turn(it, now)), it) }
     }
 
-    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("vysvětlení", "výpis", "export", "paměť", "navazující otázka", "telefon", "výtah", "kurz", "součin", "rychlé výpočty", "malé řeči"), Mind.skills.map { it.name })
+    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("vysvětlení", "výpis", "export", "paměť", "navazující otázka", "telefon", "výtah", "kurz", "tarif", "součin", "rychlé výpočty", "malé řeči"), Mind.skills.map { it.name })
 
     /** K3: malé řeči jen bez modelu – s modelem „ahoj“ patří rozhovoru s modelem. */
     @Test fun smallTalkOnlyWithoutModel() {
@@ -108,5 +108,20 @@ class MindTest {
         assertEquals("export", (Mind.decide(t("ulož pohyby do Excelu"), pre) as Mind.Act).skill)
         assertEquals("navazující otázka", (Mind.decide(t("a zítra?"), pre) as Mind.Answer).skill)
         assertEquals(Mind.Pass, Mind.decide(t("napiš mi básničku o podzimu"), pre))
+    }
+
+    /** K3: tarif „roční vs. měsíční“ rozhoduje jádro (dřív reflex v Ops.decide); uložená kalkulace je kontext obratu s věkem, uložení = akce. */
+    @Test fun tariffDecidedByCoreWithSavedContext() {
+        val a = assertIs<Mind.Act>(Mind.decide(Mind.Turn("Vyplatí se roční tarif za 2 400 Kč oproti 250 Kč měsíčně?", now)))
+        assertEquals("tarif", a.skill); assertEquals(Mind.Source.KALKULACE, a.source)
+        val r = a.action as Mind.Action.Remember
+        assertEquals("tarif", r.slot); assertTrue(r.text.startsWith("Roční tarif se vyplatí, pokud budeš platit aspoň 10 měsíců"), r.text)
+        val saved = cz.axiom.vega.core.Econ.Tariff.parse(r.json)!!
+        // navázání na čerstvou kalkulaci: „a když jde roční vrátit poměrnou částí?“
+        val fresh = Mind.Saved(saved, ageMs = 5 * 60_000L)
+        val b = assertIs<Mind.Act>(Mind.decide(Mind.Turn("A co když jde roční tarif vrátit s poměrnou částí?", now, tariff = fresh)))
+        assertTrue((b.action as Mind.Action.Remember).text.startsWith("Roční tarif vychází levněji"))
+        // za dvě hodiny už „jak vrátit zboží za 300 Kč?“ není dotaz na tarif
+        assertTrue((Mind.decide(Mind.Turn("Jak vrátit zboží za 300 Kč?", now, tariff = Mind.Saved(saved, ageMs = 2 * 3_600_000L))) as? Mind.Act)?.skill != "tarif")
     }
 }

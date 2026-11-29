@@ -26,11 +26,15 @@ object Mind {
                     /** Předchozí rozhodnutí jádra v TÉTO konverzaci (K5) – na „proč?“ ho VEGA vysvětlí. */
                     val last: Answer? = null,
                     /** Kurzovní lístek ČNB jako schopnost obratu (stahuje aplikace, líně – jen když jde o převod měn); null = bez zdroje kurzů. */
-                    val rates: (() -> cz.axiom.vega.calc.CnbRates.Table?)? = null)
+                    val rates: (() -> cz.axiom.vega.calc.CnbRates.Table?)? = null,
+                    /** Uložená kalkulace tarifu (roční vs. měsíční) s věkem – navázat jen na čerstvou („a když jde vrátit?“). */
+                    val tariff: Saved<cz.axiom.vega.core.Econ.Tariff>? = null)
+    /** Stav uložený aplikací (kalkulace) a jak je starý – jádro samo rozhodne, zda na něj ještě navázat. */
+    data class Saved<T>(val value: T, val ageMs: Long)
     class Attachment(val name: String, val text: () -> String?)
 
     /** Odkud odpověď pochází – uživatel i deník vidí, proč VEGA odpověděla zrovna takhle. */
-    enum class Source(val label: String) { VYPOCET("výpočet"), KALENDAR("kalendář"), NAHODA("náhoda"), RADA("rada – akce mimo VEGA"), MALE_RECI("malé řeči a otázky na VEGA"), VYTAH("výtah z textu"), PAMET("paměť – uložený údaj"), VYPIS("výpis z banky"), VYSVETLENI("vysvětlení předchozí odpovědi"), KURZ("kurz ČNB"), EXPORT("export tabulky do souboru") }
+    enum class Source(val label: String) { VYPOCET("výpočet"), KALENDAR("kalendář"), NAHODA("náhoda"), RADA("rada – akce mimo VEGA"), MALE_RECI("malé řeči a otázky na VEGA"), VYTAH("výtah z textu"), PAMET("paměť – uložený údaj"), VYPIS("výpis z banky"), VYSVETLENI("vysvětlení předchozí odpovědi"), KURZ("kurz ČNB"), EXPORT("export tabulky do souboru"), KALKULACE("kalkulace uložená v této práci") }
 
     sealed interface Decision
     /** Odpověď bez modelu: [text] k zobrazení (i s poznámkou o původu), [skill] kdo odpověděl, [why] proč právě on. */
@@ -40,6 +44,8 @@ object Mind {
     sealed interface Action {
         /** Uložit [table] jako CSV pro český Excel; [base] = základ názvu souboru (vypis / kategorie / pravidelne-platby). */
         data class SaveTable(val table: cz.axiom.vega.core.Value.Table, val base: String) : Action
+        /** Uložit stav [json] do přihrádky [slot] (např. „tarif“ pro navázání) a ukázat [text]. */
+        data class Remember(val slot: String, val json: String, val text: String) : Action
     }
     /** Jádro nerozhodlo – pokračuje dosavadní cesta v Ops (do dokončení K3). */
     data object Pass : Decision
@@ -61,6 +67,23 @@ object Mind {
             val src = when { a.contains(NameDays.SOURCE) || a.contains("den volna") || a.contains("státní svátek") -> Source.KALENDAR
                 text.contains("náhodně v telefonu") -> Source.NAHODA; else -> Source.VYPOCET }
             return Answer(text, name, src, "přesná odpověď vlastním kódem, bez modelu")
+        }
+    }
+
+    /** „Vyplatí se roční tarif za 2 400 Kč oproti 250 Kč měsíčně?“ + navázání na čerstvou kalkulaci (30 min, s číslem / měsíci / tarifem). */
+    private val tariff = object : Skill {
+        override val name = "tarif"
+        private val FRESH_MS = 30 * 60_000L
+        override fun answer(t: Turn): Decision? {
+            val e = cz.axiom.vega.core.Econ
+            val q = e.isTariffQuestion(t.text)
+            val saved = t.tariff?.takeIf { it.ageMs < FRESH_MS && Regex("(?iu)\\d|měsíc|tarif").containsMatchIn(t.text) }?.value
+            val follow = saved != null && (Regex("(?iu)tarif|ročn|předplat|členst|vrát|refund|poměrn|závaz|výpověd").containsMatchIn(t.text) ||
+                Regex("(?iu)(používat|platit|potřebovat)\\s+(ho|to|je)?\\s*\\d+\\s*měsíc").containsMatchIn(t.text))
+            if (!q && !follow) return null
+            val tf = e.parseTariff(t.text, if (q && Regex("\\d").containsMatchIn(t.text)) null else t.tariff?.value) ?: return null
+            return Act(Action.Remember("tarif", tf.json(), e.tariffAnswer(tf)), name, Source.KALKULACE,
+                if (q) "otázka roční vs. měsíční platba" else "navazuje na kalkulaci tarifu z posledních 30 minut")
         }
     }
 
@@ -173,8 +196,8 @@ object Mind {
         override fun answer(t: Turn) = if (!t.noModel) null else SmallTalk.answer(t.text, t.airgap)?.let { Answer(it, name, Source.MALE_RECI, "bez modelu: známá věta nebo otázka na VEGA") }
     }
 
-    /** Pořadí je jediné a popsané: vysvětlení (jen na „proč?“ po odpovědi jádra), výpis (jen s tabulkou z této konverzace), export výpisu (akce, vykoná aplikace), paměť (vlastní údaj má přednost), navazující otázka (jen s předchozí zprávou), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), kurz ČNB (jen se zdrojem kurzů, před kalkulačkou), součin (před routerem), pak výpočty, nakonec malé řeči (jen bez modelu). */
-    val skills: List<Skill> = listOf(explain, statement, export, memory, followUp, phone, digest, rate, product, quick, smallTalk)
+    /** Pořadí je jediné a popsané: vysvětlení (jen na „proč?“ po odpovědi jádra), výpis (jen s tabulkou z této konverzace), export výpisu (akce, vykoná aplikace), paměť (vlastní údaj má přednost), navazující otázka (jen s předchozí zprávou), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), kurz ČNB (jen se zdrojem kurzů, před kalkulačkou), tarif a součin (před routerem), pak výpočty, nakonec malé řeči (jen bez modelu). */
+    val skills: List<Skill> = listOf(explain, statement, export, memory, followUp, phone, digest, rate, tariff, product, quick, smallTalk)
 
     /** [only] = jen vybrané dovednosti (před routerem běží jen „navazující otázka“, ať se nemění směrování ostatních zpráv). */
     fun decide(t: Turn, only: Set<String>? = null): Decision {
