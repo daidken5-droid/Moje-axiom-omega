@@ -96,7 +96,7 @@ object Router {
         return null
     }
 
-    private fun f(s: String) = Text.fold(s).lowercase().trim()
+    private fun f(s: String) = Text.norm(s)
     private val rxCache = java.util.concurrent.ConcurrentHashMap<String, Regex>()
     /** Vzory se kompilují jednou (dřív ~45 kompilací na každou zprávu). */
     private fun has(t: String, vararg rx: String) = rx.any { rxCache.getOrPut(it) { Regex(it) }.containsMatchIn(t) }

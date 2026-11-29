@@ -603,7 +603,7 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
     }
     /** Hledání v obsahu všech konverzací (bez diakritiky): id, název a úryvek kolem shody. Max 30. */
     fun searchChats(q: String): JSONArray {
-        val needle = cz.axiom.vega.base.Text.fold(q).lowercase().trim(); val out = JSONArray()
+        val needle = cz.axiom.vega.base.Text.norm(q); val out = JSONArray()
         if (needle.length < 2) return out
         val cs = chats()
         for (i in 0 until cs.length()) { if (out.length() >= 30) break

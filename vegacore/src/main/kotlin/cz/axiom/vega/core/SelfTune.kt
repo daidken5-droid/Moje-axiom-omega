@@ -90,7 +90,7 @@ class SelfTune(private val kv: Kv, private val version: String = "", private val
         /** Přeformulovaný dotaz se počítá jako signál slabiny do tolika ms po odpovědi (AUTONOMIE.md to cituje – hlídá DocsRealityTest). */
         const val REPHRASE_WINDOW_MS = 90_000L
         fun followUpKind(prev: String, cur: String, gapMs: Long): Kind? {
-            val c = Text.fold(cur).lowercase().trim()
+            val c = Text.norm(cur)
             if (correction.containsMatchIn(c)) return Kind.CORRECTION
             if (gapMs in 0..REPHRASE_WINDOW_MS) {
                 val a = Text.words(prev).map { it.lowercase() }.toSet(); val b = Text.words(cur).map { it.lowercase() }.toSet()

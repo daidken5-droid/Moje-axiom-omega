@@ -394,13 +394,13 @@ object NameDays {
         "janca" to listOf("Jana"), "terka" to listOf("Tereza"), "maja" to listOf("Marie"), "marenka" to listOf("Marie"), "anicka" to listOf("Anna"),
         "evka" to listOf("Eva"), "ivca" to listOf("Ivana"), "majka" to listOf("Marie"), "denca" to listOf("Denisa"), "nikca" to listOf("Nikola"), "kristy" to listOf("Kristýna"), "danca" to listOf("Daniela"), "dan" to listOf("Daniel"), "mila" to listOf("Miloslav", "Miloslava"))
     /** Kalendářní jména pro domácký tvar, nebo prázdné (plné jméno z kalendáře sem nepatří – to řeší daysOf). */
-    fun nickname(name: String): List<String> = Text.fold(name).lowercase().trim().let { q -> if (spelled(q) != null) emptyList() else NICK[q].orEmpty() }
+    fun nickname(name: String): List<String> = Text.norm(name).let { q -> if (spelled(q) != null) emptyList() else NICK[q].orEmpty() }
 
     /** Jméno tak, jak je zapsané v kalendáři („rene“ → „René“), nebo null. */
-    fun spelled(name: String): String? { val q = Text.fold(name).lowercase().trim()
+    fun spelled(name: String): String? { val q = Text.norm(name)
         return DATA.values.asSequence().flatMap { names(it).asSequence() }.firstOrNull { Text.fold(it).lowercase() == q } }
 
     /** Dny, kdy má svátek dané jméno (porovnání bez diakritiky a velikosti písmen). */
-    fun daysOf(name: String): List<Pair<Int, Int>> { val q = Text.fold(name).lowercase().trim()
+    fun daysOf(name: String): List<Pair<Int, Int>> { val q = Text.norm(name)
         return DATA.filter { (_, v) -> names(v).any { Text.fold(it).lowercase() == q } }.keys.map { it.substring(0, 2).toInt() to it.substring(3).toInt() } }
 }

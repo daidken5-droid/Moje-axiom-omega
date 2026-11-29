@@ -45,7 +45,7 @@ object Statement {
     private val descNames = listOf("popis", "zpráva", "zprava", "poznámka", "protistrana", "název protiúčtu", "nazev", "obchodník", "description", "counterparty", "message", "účel", "typ")
     private val currencyNames = listOf("měna", "mena", "currency")
 
-    private fun f(s: String) = cz.axiom.vega.base.Text.fold(s).lowercase().trim()
+    private fun f(s: String) = cz.axiom.vega.base.Text.norm(s)
     // jen jednoznačné hodnoty (ne „platba“, „vklad“ – mohou být v popisu a otočily by znaménko příjmu)
     private val DEBIT = setOf("debet", "debit", "odchozi", "vydaj", "odepsano", "d", "dr", "-", "odchozi platba", "outgoing")
     /** Stavy transakce, které se nestaly (zrušené, odmítnuté, vrácené) – do součtů nepatří. */

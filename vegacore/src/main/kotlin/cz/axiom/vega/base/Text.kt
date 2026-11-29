@@ -37,6 +37,9 @@ object Text {
      */
     fun query(raw: String): String = fold(clean(raw)).lowercase().trim().trimEnd('?', '.', '!', ',', ' ').replace(Regex("\\s+"), " ")
 
+    /** Klíč pro porovnání (30. 11.): bez diakritiky, malými písmeny, bez okrajových mezer – interpunkci a vnitřní mezery nechává (jména, popisy, hledání). Dřív 10 ručních kopií. */
+    fun norm(raw: String): String = fold(raw).lowercase().trim()
+
     /** Slova (písmena a číslice) delší než [min] znaků, malými písmeny. */
     fun words(s: String, min: Int = 3): List<String> = Regex("[\\p{L}\\p{Nd}]+").findAll(s.lowercase()).map { it.value }.filter { it.length >= min }.toList()
 }

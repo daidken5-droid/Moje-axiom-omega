@@ -45,7 +45,7 @@ object Quick {
     fun answer(input: String, now: java.time.ZonedDateTime = java.time.ZonedDateTime.now()): String? {
         // R8: pomlčka / matematické minus mezi čísly („10 – 3“, „1 200 − 15 %“ – autokorekce klávesnice, kopírování) = minus
         val raw = typo(Text.clean(input)).replace(Regex("(?<=[\\d)%])\\s*[–—−]\\s*(?=[\\d(])"), " - ")
-        val t0 = Text.fold(raw).lowercase().trim().trimEnd('?', '.', '!', ' ').let { if (Regex("^[\\d\\s.,+\\-*/×·:÷^()x]+=$").matches(it)) it.dropLast(1).trim() else it }
+        val t0 = Text.norm(raw).trimEnd('?', '.', '!', ' ').let { if (Regex("^[\\d\\s.,+\\-*/×·:÷^()x]+=$").matches(it)) it.dropLast(1).trim() else it }
             .replace(Regex("^kolko "), "kolik ").replace(Regex("(?<![a-z])percent"), "procent").replace("vianoc", "vanoc") // slovensky
             .replace(Regex("(?<=\\d)\\s*(procent[a-z]*|procenta)(?![a-z])"), " %")
             // „půl kila“, „čtvrt litru“, „půl hodiny“ → číslo (převody)

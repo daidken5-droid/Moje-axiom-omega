@@ -83,7 +83,7 @@ samoúpravy aplikace, projekty s kódem, rozšíření.
 Kód (už sjednoceno tento týden): kontrola Bez sítě u GitHubu (`Ops.gh`), poznámky pod odpovědí (`Quick.withNote`),
 podmínka „bez modelu“ (`Engines.available`, `Ops.offlineOnly`), předchozí otázka (`Ops.prevUserText`), hlášky Bez sítě
 (`AirgapText`), mezery a neviditelné znaky (`Text.fold`, `Text.clean`). Zbývalo: 18 ručních kopií
-`Text.fold(…).lowercase().trim()` v různých modulech (cíl: jedna funkce pro „dotaz k porozumění“) – 29. 11. odpoledne `Text.query`, zbývá 10 kopií s odlišným významem.
+`Text.fold(…).lowercase().trim()` v různých modulech (cíl: jedna funkce pro „dotaz k porozumění“) – 29. 11. odpoledne `Text.query`, 30. 11. v noci zbylých 10 kopií → `Text.norm` (klíč pro porovnání); ruční kopie 0.
 
 ## Stav měřítek – uzávěrka 29. 11. (20:02)
 

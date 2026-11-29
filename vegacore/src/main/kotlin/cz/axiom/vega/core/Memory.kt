@@ -140,7 +140,7 @@ object Mem {
     fun askSlot(question: String): String? { val t = Text.query(question); return askSlots.firstOrNull { it.second.matches(t) }?.first }
     /** „pamatuj si, že se jmenuju Petr“ → „Jmenuju se Petr“ (ne „Se jmenuju Petr“). */
     fun normalize(t: String): String = Regex("^(?iu)se\\s+(jmenuj[ui])\\s+(.+)$").find(t.trim())?.let { m -> "${m.groupValues[1].replaceFirstChar { it.uppercaseChar() }} se ${m.groupValues[2]}" } ?: t
-    private fun slotOf(text: String): String? { val t = Text.fold(text).lowercase().trim().trimEnd('.', '!'); return slots.firstOrNull { it.second.containsMatchIn(t) }?.first }
+    private fun slotOf(text: String): String? { val t = Text.norm(text).trimEnd('.', '!'); return slots.firstOrNull { it.second.containsMatchIn(t) }?.first }
 
     fun fingerprint(text: String) = Text.fold(text).lowercase().replace(Regex("[^a-z0-9]+"), " ").trim().hashCode().toString(16)
 
@@ -219,7 +219,7 @@ class Memory(private val kv: Kv, private val clock: () -> Long = System::current
     /** Zapomenout (id nebo hledaný text). Smaže záznam i z indexu a zapíše náhrobek proti návratu ze shrnutí. */
     @Synchronized fun forget(idOrQuery: String, scope: String? = null): List<Mem.Entry> {
         val list = load()
-        val q = Text.fold(idOrQuery).lowercase().trim()
+        val q = Text.norm(idOrQuery)
         val hit = list.filter { it.id == idOrQuery } .ifEmpty {
             // bez otevřeného projektu jen globální paměť (ne „všechny projekty“); shoda celých slov (podle kmene), ne podřetězce
             val sc = scope ?: "global"
