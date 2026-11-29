@@ -192,6 +192,8 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
     /** Stav CI; po úspěchu stáhne APK, ověří otisk ze SHA256SUMS a připraví ho k instalaci. */
     fun selfUpdatePoll(id: String) = submit {
         jobArea = "selfupdate"
+        // neděle 29. 11.: ruční „zkontrolovat stav“ Bez sítě nesmí sáhnout na GitHub (slib „V režimu Bez sítě neodchází nic“)
+        if (settings.airgap) throw ToolError(cz.axiom.vega.core.AirgapText.msg("na GitHub ani k modelu nesahám"))
         val u = selfUpdates.get(id) ?: throw ToolError("Úprava neexistuje.")
         val g = gh(); val run = g.latestRun(u.commit)
         val nu = when {
