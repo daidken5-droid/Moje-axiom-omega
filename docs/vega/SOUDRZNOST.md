@@ -35,6 +35,11 @@ otázka. `Ops` rozhodnutí jen vykoná a zobrazí.
 | K5 | **Prokazatelná spolehlivost**: každé rozhodnutí nese zdroj a důvod („proč tahle dovednost“) do deníku `SelfTune`; při nejistotě doplňující otázka nebo poctivé „nevím“, nikdy tichý odhad; čísla měřicích sad (rozhodovací tabulka, router, fuzz) v každé uzávěrce | důvod viditelný v deníku i v testu |
 | K6 | **Vlastní inteligence nad jádrem** (až po K3): kombinace dovedností v jedné odpovědi (výtah z přílohy + výpočet z tabulky), navazování napříč dovednostmi, paměť jako vstup pro všechny | přejímací scénáře s kombinací 2+ dovedností |
 
+**Stav kroků:** K1 hotovo (`DecisionTableTest`, 28 vstupů × 14 kategorií). K2 začato: jádro `cz.axiom.vega.mind.Mind`
+(obrat → `Answer` s dovedností, zdrojem a důvodem / `Pass`; dovednosti „telefon“ a „rychlé výpočty“; pád dovednosti nezabije obrat),
+zapojeno v cestě rozhovoru; deník zapisuje „jádro: dovednost (zdroj)“. Rozhodovací místa v Ops 17 → 15. K4 začato: poslední výsledek
+jen z této konverzace (`Ops.lastRunIn`).
+
 Model (cloud / vlastní server) zůstává jednou z možností rozhodnutí – jádro rozhoduje, kdy ho potřebuje a s jakým kontextem.
 
 ## Pravidla pro každé kolo

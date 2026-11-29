@@ -1,0 +1,26 @@
+package cz.axiom.vega.mind
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+/** K2 (29. 11.): jádro rozhoduje na jednom místě a každé rozhodnutí nese dovednost, zdroj a důvod. */
+class MindTest {
+    private val now = java.time.ZonedDateTime.of(2026, 11, 29, 13, 0, 0, 0, java.time.ZoneId.of("Europe/Prague"))
+    private fun a(q: String) = assertIs<Mind.Answer>(Mind.decide(Mind.Turn(q, now)), q)
+
+    @Test fun decisionsCarrySkillSourceAndReason() {
+        a("kolik je 15 % z 2400").let { assertEquals(Mind.Source.VYPOCET, it.source); assertTrue(it.text.contains("360") && it.why.isNotBlank()) }
+        a("kdo má dnes svátek").let { assertEquals(Mind.Source.KALENDAR, it.source); assertTrue(it.text.contains("Zina")) }
+        a("je 17. 11. státní svátek").let { assertEquals(Mind.Source.KALENDAR, it.source) }
+        a("hoď kostkou").let { assertEquals(Mind.Source.NAHODA, it.source) }
+        a("zavolej mámě").let { assertEquals(Mind.Source.RADA, it.source); assertEquals("telefon", it.skill) }
+    }
+
+    @Test fun passWhenNoSkillKnows() {
+        listOf("napiš mi e-mail šéfovi", "co je CV", "Operation Prato").forEach { assertEquals(Mind.Pass, Mind.decide(Mind.Turn(it, now)), it) }
+    }
+
+    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("telefon", "rychlé výpočty"), Mind.skills.map { it.name })
+}

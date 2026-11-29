@@ -1239,8 +1239,9 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
         if (att == null && text.length < 200) {
             // nejdřív kurz ČNB: offline kalkulačka na převod měn bez kurzu odpoví „kurz neznám“ a ČNB by se nikdy nepoužilo
             currencyOnline(text)?.let { reply(chat, it); return }
-            cz.axiom.vega.calc.SmallTalk.phoneAction(text)?.let { reply(chat, it); return }
-            offline(text)?.let { reply(chat, cz.axiom.vega.calc.Quick.withNote(it)); return }
+            // kognitivní jádro (K2): jedno rozhodnutí místo dvou reflexů; deník ví, kdo odpověděl a z jakého zdroje (K5)
+            (cz.axiom.vega.mind.Mind.decide(cz.axiom.vega.mind.Mind.Turn(text)) as? cz.axiom.vega.mind.Mind.Answer)?.let { a ->
+                reply(chat, a.text); note { selftune.routed("jádro: ${a.skill} (${a.source.label})") }; return }
         }
         // bez modelu (air-gap / žádný klíč): deterministické jádro AVIORu (čas, výpočty, převody), jinak srozumitelně proč ne
         if (offlineOnly()) {
