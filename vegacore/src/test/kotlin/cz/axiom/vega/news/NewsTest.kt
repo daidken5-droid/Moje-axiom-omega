@@ -288,4 +288,11 @@ class NewsDateCzechTest {
         kotlin.test.assertEquals("2026-11-29T11:00:00Z", d("29.11.2026"))
         kotlin.test.assertEquals(null, d("zítra ráno"))
     }
+
+    /** Rotace 30. 11.: odkazy v přehledu bez sledovacích parametrů reklamních sítí (fbclid, gclid…) – dřív jen utm_. */
+    @Test fun untrackAlsoClickIds() {
+        kotlin.test.assertEquals("https://y.cz/c", News.untrack("https://y.cz/c?fbclid=abc"))
+        kotlin.test.assertEquals("https://y.cz/c?id=5", News.untrack("https://y.cz/c?gclid=1&id=5&utm_medium=x&mc_cid=9&igshid=z&msclkid=q"))
+        kotlin.test.assertEquals("https://y.cz/c?ref_id=7", News.untrack("https://y.cz/c?ref_id=7"))  // obsahové parametry zůstávají
+    }
 }

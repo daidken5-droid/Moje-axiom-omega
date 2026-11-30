@@ -564,3 +564,5 @@ Rozhodovací tabulka K1 rozšířena o 6 dnešních rozhodnutí (34 vstupů); hl
 Sonda okrajových případů: okno 05:20→05:20 přes přechod času správně (23 h / 25 h), entity a CDATA správně, slučování témat bez falešného
 spojení (Sparta × Slavia, Praha × Brno). **Nález:** data „30 Nov 2026 06:15 CET“, „2026-11-30 06:15:00 CEST“ a samotné datum („2026-11-29“, „29.11.2026“)
 vracela null → zpráva tiše vypadla z přehledu. Opraveno v `News.date` (zkratky pásem, jen datum = poledne místního času).
+Sonda parseru RSS/Atom (12:17): entity, Atom `<link href>`, `guid` místo odkazu v pořádku. **Nález:** odkazy nesly `fbclid`, `gclid`, `mc_cid`…
+(maže se jen `utm_`) → opraveno v `News.untrack`. Kandidát: položka s relativním odkazem („/clanek/1“) vypadne – doplnit z `<channel><link>` jen pokud se objeví u skutečného zdroje.

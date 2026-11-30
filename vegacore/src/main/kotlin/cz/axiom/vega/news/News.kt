@@ -61,11 +61,13 @@ object News {
         }
     }.getOrDefault(emptyList())
 
-    /** Odkaz bez sledovacích parametrů (utm_…, #utm…) – kratší a nic navíc o uživateli. */
+    /** Identifikátory kliknutí reklamních sítí a mailingů (30. 11.: dřív zůstávaly v odkazu). Obsahové parametry (id, ref_id…) zůstávají. */
+    private val CLICK_IDS = setOf("fbclid", "gclid", "gclsrc", "dclid", "msclkid", "yclid", "mc_cid", "mc_eid", "igshid", "_ga", "_gl", "twclid", "ttclid", "li_fat_id", "oly_enc_id", "oly_anon_id", "vero_id", "wickedid", "s_cid")
+    /** Odkaz bez sledovacích parametrů (utm_…, #utm…, fbclid, gclid…) – kratší a nic navíc o uživateli. */
     fun untrack(u: String): String {
         val noFrag = if (Regex("#.*utm_", RegexOption.IGNORE_CASE).containsMatchIn(u)) u.substringBefore('#') else u
         val q = noFrag.substringAfter('?', ""); if (q.isEmpty()) return noFrag
-        val keep = q.split('&').filter { !it.lowercase().startsWith("utm_") }
+        val keep = q.split('&').filter { p -> val k = p.substringBefore('=').lowercase(); !k.startsWith("utm_") && k !in CLICK_IDS }
         return noFrag.substringBefore('?') + if (keep.isEmpty()) "" else "?" + keep.joinToString("&")
     }
 
