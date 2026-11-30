@@ -30,4 +30,10 @@ class MerchantQueryTest {
         // jeden měsíc beze změny
         a("kolik jsem utratil v říjnu").let { assertTrue(it, it.contains("**−1 259,00 Kč**") && !it.contains("listopad")) }
     }
+    /** Noc 30. 11.: „o víkendu / ve všední dny“ se ignorovalo a vracela se útrata za celé období. */
+    @Test fun weekendAndWeekdays() {
+        a("kolik jsem utratil o víkendu").let { assertTrue(it, it.contains("o víkendu") && it.contains("**−259,00 Kč**") && it.contains("1 platba")) }
+        a("kolik jsem utratil ve všední dny").let { assertTrue(it, it.contains("ve všední dny") && it.contains("**−17 359,50 Kč**") && it.contains("5 plateb")) }
+        a("kolik jsem v říjnu utratil o víkendu").let { assertTrue(it, it.contains("Ve výpisu") && it.contains("říjen 2026")) }
+    }
 }

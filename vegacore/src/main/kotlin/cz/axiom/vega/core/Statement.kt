@@ -403,9 +403,12 @@ object Statement {
             Regex("minul(y|em|ej) mesic|minulem mesici|predchozi mesic").containsMatchIn(q) -> months.dropLast(1).lastOrNull() ?: months.lastOrNull()?.let { java.time.YearMonth.parse(it).minusMonths(1).toString() }
             else -> null }
         fun label(m: String) = m.substringAfter('-').toInt().let { MONTH_NAMES[it - 1] } + (m.substringBefore('-').takeIf { it != "?" }?.let { " $it" } ?: "")
-        val tt = if (ym == null) t else t.copy(rows = t.rows.filter { it.getOrNull(0)?.startsWith(ym) == true })
-        val per = if (ym == null) "" else " za ${label(ym)}"
-        if (ym != null && tt.rows.isEmpty()) return "Ve výpisu nejsou žádné pohyby za ${label(ym)}. Výpis má: ${months.joinToString(", ") { label(it) }.ifEmpty { "–" }}."
+        // „o víkendu“ / „ve všední dny“ → jen pohyby ze sobot a nedělí / z pondělí až pátku (dřív se ignorovalo – celé období)
+        val weekend: Boolean? = when { Regex(WEEKEND).containsMatchIn(q) -> true; Regex(WEEKDAYS).containsMatchIn(q) -> false; else -> null }
+        fun isWeekend(d: String) = runCatching { java.time.LocalDate.parse(d).dayOfWeek.value >= 6 }.getOrNull()
+        val tt = t.copy(rows = t.rows.filter { r -> (ym == null || r.getOrNull(0)?.startsWith(ym) == true) && (weekend == null || isWeekend(r.getOrElse(0) { "" }) == weekend) })
+        val per = (if (ym == null) "" else " za ${label(ym)}") + when (weekend) { true -> " o víkendu"; false -> " ve všední dny"; null -> "" }
+        if ((ym != null || weekend != null) && tt.rows.isEmpty()) return "Ve výpisu nejsou žádné pohyby$per." + (if (ym != null) " Výpis má: ${months.joinToString(", ") { label(it) }.ifEmpty { "–" }}." else "")
         fun plat(n: Int) = cz.axiom.vega.base.Text.plural(n, "platba", "platby", "plateb")
         if (incomeQ || saldoQ) {
             val ai = tt.headers.indexOfFirst { cz.axiom.vega.base.Text.fold(it).lowercase().startsWith("castk") }
@@ -463,7 +466,7 @@ object Statement {
             if (cats.rows.isEmpty()) return "Ve výpisu$per nejsou žádné výdaje – jen příjmy."
             return "Nejvíc utrácíš$per za: " + cats.rows.take(3).joinToString(" · ") { "**${it[0]}** ${it[1]} Kč (${it[3]})" } + ".\n_${cats.notes.first()}_"
         }
-        val stripped = MONTH_RX.fold(q) { acc, rx -> rx.replace(acc, " ") }.replace(Regex("(minul\\w*|predchozi|tento|tenhle|tomto|tomhle|letosni)\\s+mesic\\w*"), " ")
+        val stripped = MONTH_RX.fold(q) { acc, rx -> rx.replace(acc, " ") }.replace(Regex(WEEKEND), " ").replace(Regex(WEEKDAYS), " ").replace(Regex("(minul\\w*|predchozi|tento|tenhle|tomto|tomhle|letosni)\\s+mesic\\w*"), " ")
         val after = Regex("\\bza\\s+(.+)$").find(stripped)?.groupValues?.get(1)?.trim()?.takeIf { a -> a.any { it.isLetter() } }
         val word = after ?: stripped
         val want = SPEND_WORDS.filter { it.first.containsMatchIn(word) }.flatMap { it.second }.distinct()
@@ -486,6 +489,8 @@ object Statement {
     }
     private val GENERIC = listOf("jidl", "potravin", "bydlen", "najem", "najm", "energi", "elektri", "plyn", "vod", "benzin", "naft", "palivo", "doprav", "restaura", "obed", "kafe", "kav",
         "zdravi", "lek", "drogeri", "obleceni", "nakup", "telefon", "mobil", "internet", "predplat", "pojist", "det", "skol", "volny", "zabav", "kultur", "sport", "dovolen", "hotovost", "uver", "hypotek", "dan", "urad", "poplat")
+    private const val WEEKEND = "\\bo vikend\\w*|\\bvikendov\\w*|\\bv sobotu a (v )?nedeli|\\bo sobotach a nedelich"
+    private const val WEEKDAYS = "\\b(ve |v )?(vsedni|pracovni) dn\\w*|\\bve vsedni\\w*|\\bod pondeli do patku"
     private val MONTH_NAMES = listOf("leden", "únor", "březen", "duben", "květen", "červen", "červenec", "srpen", "září", "říjen", "listopad", "prosinec")
     /** Český název měsíce ve všech pádech (bez diakritiky); červen × červenec rozlišeny celým tvarem. */
     private val MONTH_RX = listOf("led(en|na|nu|nem)", "unor(a|u|em)?", "brez(en|na|nu|nem)", "dub(en|na|nu|nem)", "kvet(en|na|nu|nem)", "cerv(en|na|nu|nem)",
