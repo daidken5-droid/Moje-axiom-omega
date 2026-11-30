@@ -541,3 +541,8 @@ SHA-256 `3b5c049bbe69e42b35d99ebfdbfd2a47ab6476bf0b52926f9007a054bc68afc8` (CI #
 Telefon: **NEOVĚŘENO** – nic z noci neprošlo telefonem. Hlavně ověřit: „kolik jsem utratil za jídlo v eurech?“ a „a v eurech?“ po výpisu,
 „proč?“ po odpovědi Gemini a po hledání v souborech, hodnocení důkazů ze 2 přiložených PDF, Nastavení bez přepínačů Bez sítě / WiFi auditu
 (poznámka „VEGA ▾ → Soukromí“), Hardware → Sítě v okolí.
+
+## Den 30. 11. 2026 (pondělí) – oblasti: dopoledne laické dotazy přes kognitivní jádro (kalkulačka, data, převody, měny, router – probe 50+ nových formulací); odpoledne ranní přehled zpráv (živé RSS, slučování témat, okno, alarmy)
+Priorita podle pokynu 29. 11.: kognitivní jádro (K3 router jako poslední dovednost, K6 další kombinace) a soudržnost (P1, P2, P3, P7) před rotací.
+Výchozí měřítka dne (`cohesion.cjs`): Soudržnost: 4 akcí z víc míst (pick: úvod + „+“; findDocs: úvod + „+“; nfc: „+“ + Hardware; settings: menu + Kdo odpovídá), přepínač Bez sítě 1×, ruční kopie normalizace 0, rozhodovací místa v Ops 2 (cíl 2), volání jádra 2 (cíl 2), nástroje 18.
+CI ráno: #367 zelené (uzávěrka noci), Kotlin 570/0, UI 6/6.
