@@ -46,6 +46,15 @@ Hlášky v uvozovkách jsou přesné texty z aplikace (hlídá test `DocsReality
 | 47 | Hardware › Co ještě jde a co ne (Pixel 9a nemá IR). | Řádek Infračervené ovládání: „telefon nemá IR vysílač“. | |
 | 48 | Projekt › ZIP (Stažené/VEGA). Podruhé s plným úložištěm, je-li jak. | Toast „ve Stažené/VEGA“; když zápis do Stažených selže, „je uložený jen v aplikaci“. Soubor je opravdu tam, kde toast říká. | |
 | 49 | Jen se zapnutými samoúpravami: zapni Bez sítě a v kartě úpravy klepni na kontrolu stavu / Zahodit. | „na GitHub ani k modelu nesahám“ (kontrola), u Zahodit se úprava odstraní jen v telefonu. | |
+| 50 | Po zpracování výpisu (CSV/PDF z banky): „kolik jsem utratil za jídlo?“, pak jen „a v eurech?“. | Částka v Kč a pod ní převod na eura (≈ … EUR) s poznámkou „kurz ČNB k“ dnešnímu datu. | |
+| 51 | „kolik je 25 eur plus 10 eur v korunách“, pak „kolik je 15 % z 2 400 Kč“ a „a v eurech?“. | Postup 25 EUR + 10 EUR = 35 EUR = … CZK a „referenční fixing“; u druhé dvojice převod výsledku 360 Kč. | |
+| 52 | „dvanáct krát dvanáct“, „sto děleno čtyřmi“, „kolik zaplatím za elektřinu 3000 kWh po 6 Kč“. | 144, 25 a postup 3 000 kWh × 6 Kč = 18 000 Kč; pod odpovědí „spočítáno přesně v telefonu, bez modelu“. | |
+| 53 | Bez sítě: „100 eur na koruny“, „20 dolarů je kolik korun“. | Jedno znění „Kurz offline neznám“ (měna, režim Bez sítě) s návodem, jak kurz napsat. | |
+| 54 | „pamatuj si, že je mi 36 let“, pak „kolik mi bude v roce 2040?“ a „kolik mi bude za 5 let“. | 50 a 41; v odpovědi citace „Podle paměti“. | |
+| 55 | Se zapnutým Gemini: „napiš básničku o podzimu“, pak „proč?“. Potom „najdi mi v dokumentech smlouvu“ a „proč?“. | „Odpověděl jazykový model“ (bez dalšího volání modelu); po hledání vysvětlení, že záměr rozpoznal „router záměrů“. | |
+| 56 | „najdi mi v dokumentech nájemní smlouvu“, „kde mám tu fakturu od Alzy“, „zpracuj výpis z banky“ (bez přílohy). | První dvě = hledání v dokumentech (ne rozhovor); třetí požádá o soubor s výpisem (ne webová rešerše). | |
+| 57 | Se sítí: v běžném chatu „ukaž ranní přehled“ (nebo „co je nového“). | Krátký souhrn témat a „Celý přehled s odkazy na zdroje je v samostatné konverzaci“; v menu nová konverzace se zprávami, bez popisků fotek a „Čtěte také“. | |
+| 58 | Nastavení (☰ → Nastavení) a okno „VEGA ▾“. | V Nastavení už nejsou přepínače Bez sítě ani WiFi audit – jen poznámka „přepneš nahoře“; přepínače jsou ve VEGA ▾ › Soukromí, WiFi v Hardware. | |
 
 ## Ranní přehled zpráv (05:30)
 
