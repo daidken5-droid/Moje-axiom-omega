@@ -568,3 +568,5 @@ Sonda parseru RSS/Atom (12:17): entity, Atom `<link href>`, `guid` místo odkazu
 (maže se jen `utm_`) → opraveno v `News.untrack`. Kandidát: položka s relativním odkazem („/clanek/1“) vypadne – doplnit z `<channel><link>` jen pokud se objeví u skutečného zdroje.
 Sonda výtahu bez modelu (13:17): **nález** – do vět přehledu se dostávaly popisky a balast perexu („Foto: ČTK…“, „Čtěte také:“, „| Reklama“, „Více informací
 najdete v článku“, „Sledujte nás na Facebooku“) a datum se trhalo („od 1., 2027“). Opraveno v `News.extract` / `News.sentences`.
+Hlavní cesta „Každý den“ z chatu (13:47): **mezera** – „co je nového“, „ukaž ranní přehled“, „zprávy“ šly k modelu bez živých dat (bez modelu „potřebuji model“).
+Teď dovednost jádra „přehled zpráv“ (akce ShowNews): dnešní hotový přehled, jinak sestavení stejným kódem jako ráno (RSS bez modelu).

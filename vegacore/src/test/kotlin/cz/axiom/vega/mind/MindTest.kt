@@ -23,7 +23,7 @@ class MindTest {
         listOf("napiš mi e-mail šéfovi", "co je CV", "Operation Prato").forEach { assertEquals(Mind.Pass, Mind.decide(Mind.Turn(it, now)), it) }
     }
 
-    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("vysvětlení", "výpis v měně", "výsledek v měně", "výpis", "export", "paměť", "věk z paměti", "navazující otázka", "důkazy", "samoúprava", "rozšíření", "telefon", "výtah", "výpočet v měně", "kurz", "součin", "bod zvratu", "tarif", "dokument", "export výsledku", "rychlé výpočty", "malé řeči", "záměr"), Mind.skills.map { it.name })
+    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("vysvětlení", "výpis v měně", "výsledek v měně", "výpis", "export", "paměť", "věk z paměti", "navazující otázka", "důkazy", "samoúprava", "rozšíření", "telefon", "výtah", "výpočet v měně", "kurz", "součin", "bod zvratu", "tarif", "dokument", "export výsledku", "přehled zpráv", "rychlé výpočty", "malé řeči", "záměr"), Mind.skills.map { it.name })
 
     /** K3: malé řeči jen bez modelu – s modelem „ahoj“ patří rozhovoru s modelem. */
     @Test fun smallTalkOnlyWithoutModel() {
@@ -327,5 +327,12 @@ class MindTest {
     @Test fun rateUnknownHasOneWordingEverywhere() {
         assertTrue(Quick.answer("100 eur na koruny", now)!!.startsWith("Kurz offline neznám (EUR) – "))
         assertTrue((Mind.decide(Mind.Turn("100 eur na koruny", now, airgap = true, rates = { null })) as Mind.Answer).text.startsWith("Kurz offline neznám (EUR, režim Bez sítě) – "))
+    }
+
+    /** K6 / hlavní cesta „Každý den“: „co je nového“, „ukaž ranní přehled“ = akce přehledu zpráv (RSS bez modelu), dřív rozhovor s modelem bez živých dat. */
+    @Test fun newsRequestIsCoreAction() {
+        for (q in listOf("co je nového", "ukaž ranní přehled", "jaké jsou dnešní zprávy", "zprávy", "pošli mi přehled zpráv"))
+            assertEquals(Mind.Action.ShowNews, (Mind.decide(Mind.Turn(q, now)) as? Mind.Act)?.action, q)
+        assertTrue((Mind.decide(Mind.Turn("napiš zprávu šéfovi", now)) as? Mind.Act)?.action != Mind.Action.ShowNews)
     }
 }

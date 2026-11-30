@@ -50,7 +50,7 @@ object Mind {
     class Attachment(val name: String, val text: () -> String?)
 
     /** Odkud odpověď pochází – uživatel i deník vidí, proč VEGA odpověděla zrovna takhle. */
-    enum class Source(val label: String) { VYPOCET("výpočet"), KALENDAR("kalendář"), NAHODA("náhoda"), RADA("rada – akce mimo VEGA"), MALE_RECI("malé řeči a otázky na VEGA"), VYTAH("výtah z textu"), PAMET("paměť – uložený údaj"), VYPIS("výpis z banky"), VYSVETLENI("vysvětlení předchozí odpovědi"), KURZ("kurz ČNB"), EXPORT("export tabulky do souboru"), KALKULACE("kalkulace uložená v této práci"), MODEL("jazykový model – volná odpověď"), APLIKACE("úprava aplikace VEGA"), DUKAZY("hodnocení doložení z tvých dokladů"), ZAMER("záměr rozpoznaný routerem") }
+    enum class Source(val label: String) { VYPOCET("výpočet"), KALENDAR("kalendář"), NAHODA("náhoda"), RADA("rada – akce mimo VEGA"), MALE_RECI("malé řeči a otázky na VEGA"), VYTAH("výtah z textu"), PAMET("paměť – uložený údaj"), VYPIS("výpis z banky"), VYSVETLENI("vysvětlení předchozí odpovědi"), KURZ("kurz ČNB"), EXPORT("export tabulky do souboru"), KALKULACE("kalkulace uložená v této práci"), MODEL("jazykový model – volná odpověď"), APLIKACE("úprava aplikace VEGA"), DUKAZY("hodnocení doložení z tvých dokladů"), ZAMER("záměr rozpoznaný routerem"), PREHLED("ranní přehled zpráv – RSS bez modelu") }
 
     sealed interface Decision
     /** Odpověď bez modelu: [text] k zobrazení (i s poznámkou o původu), [skill] kdo odpověděl, [why] proč právě on. */
@@ -73,6 +73,8 @@ object Mind {
         data class SaveDocument(val pdf: Boolean) : Action
         /** Uložit poslední výsledek (tabulku) této konverzace jako CSV pro Excel. */
         data object ExportResult : Action
+        /** Ukázat dnešní ranní přehled zpráv (hotový, jinak ho sestavit stejným kódem jako ráno – RSS bez modelu). */
+        data object ShowNews : Action
         /** Záměr rozpoznaný routerem (hledání, rešerše, nástroj, projekt, rozhovor…) – aplikace ho vykoná. */
         data class Route(val intent: cz.axiom.vega.core.Router.Intent) : Action
         /** Hodnocení pravdivosti: [previous] = doklady rozpracovaného hodnocení (null = nové), [added] = nové doklady; aplikace ohodnotí, uloží a ukáže změnu. */
@@ -178,6 +180,13 @@ object Mind {
             if (newTable.containsMatchIn(t.text) && !refers.containsMatchIn(t.text)) return null
             return Act(Action.ExportResult, name, Source.EXPORT, "pokyn uložit tabulku zobrazenou v této konverzaci")
         }
+    }
+
+    /** „co je nového“, „ukaž ranní přehled“, „zprávy“ – hlavní cesta „Každý den“ z chatu (dřív rozhovor s modelem bez živých dat). */
+    private val news = object : Skill {
+        override val name = "přehled zpráv"
+        private val ask = Regex("^(co je (dnes )?noveho|co se (dnes|vcera) stalo|(jake|jaky) (jsou |je )?(dnesni |ranni )?(zpravy|prehled( zprav)?)|((ukaz|posli|dej)( mi)? )?(dnesni |ranni )?(prehled zprav|ranni prehled|zpravy|prehled)|dnesni zpravy)$")
+        override fun answer(t: Turn): Decision? = if (ask.matches(cz.axiom.vega.base.Text.query(t.text))) Act(Action.ShowNews, name, Source.PREHLED, "žádost o dnešní zprávy – ranní přehled z RSS, bez modelu") else null
     }
 
     /** „kolik je 5 × 250 Kč“, „17 * 23“ – součin (i s měnou/kusy) rozhoduje už před routerem (dřív reflex Econ.simpleProduct v Ops.decide, bez poznámky o původu). */
@@ -446,7 +455,7 @@ object Mind {
     }
 
     /** Pořadí je jediné a popsané: vysvětlení (jen na „proč?“ po odpovědi jádra), výpis v měně (kombinace výpis + kurz, K6), výpis (jen s tabulkou z této konverzace), export výpisu (akce, vykoná aplikace), paměť (vlastní údaj má přednost), navazující otázka (jen s předchozí zprávou), důkazy (≥ 2 doklady), samoúprava a rozšíření (akce, jen s GitHubem / v projektu), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), výpočet v měně (K6: součet + kurz), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), kurz ČNB (jen se zdrojem kurzů, před kalkulačkou), součin, bod zvratu, tarif, uložení odpovědi jako dokumentu a export výsledku (před routerem), pak výpočty, pak malé řeči (jen bez modelu), nakonec router záměrů (jen s kontextem routeru) – i rozhovor s modelem je jeho záměr. */
-    val skills: List<Skill> = listOf(explain, statementInCurrency, resultInCurrency, statement, export, memory, ageFromMemory, followUp, evidence, selfUpdate, extension, phone, digest, calcInCurrency, rate, product, breakEven, tariff, document, resultExport, quick, smallTalk, router)
+    val skills: List<Skill> = listOf(explain, statementInCurrency, resultInCurrency, statement, export, memory, ageFromMemory, followUp, evidence, selfUpdate, extension, phone, digest, calcInCurrency, rate, product, breakEven, tariff, document, resultExport, news, quick, smallTalk, router)
 
     /** [only] = jen vybrané dovednosti (před routerem běží jen „navazující otázka“, ať se nemění směrování ostatních zpráv). */
     /** [onError] = pád dovednosti (K5): obrat pokračuje další dovedností, ale pád se ohlásí (deník), neztratí se. */

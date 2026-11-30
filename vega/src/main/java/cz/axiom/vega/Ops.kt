@@ -951,7 +951,7 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
                 rates = { cnbTable() },  // líně: lístek ČNB jen u „… v eurech“ nad výpisem (K6)
                 routerCtx = Router.Ctx(msgAtt.isNotEmpty(), lastAttachment()?.name, ws != null, lastRunIn(chatId) != null, procedures, msgAtt.size, learned = tuning.active()))
             // jádro rozhodne (útraty z tabulky, uložit do Excelu, „proč?“, „kde bydlím?“, „a zítra?“), aplikace vykoná
-            when (val d = cz.axiom.vega.mind.Mind.decide(turn, onError = ::coreCrash, only = if (msgAtt.isEmpty()) setOf("vysvětlení", "výpis v měně", "výsledek v měně", "výpis", "export", "paměť", "věk z paměti", "navazující otázka", "samoúprava", "rozšíření", "součin", "bod zvratu", "tarif", "dokument", "export výsledku", "důkazy", "záměr") else setOf("důkazy", "samoúprava", "rozšíření", "součin", "bod zvratu", "tarif", "dokument", "export výsledku", "záměr"))) {
+            when (val d = cz.axiom.vega.mind.Mind.decide(turn, onError = ::coreCrash, only = if (msgAtt.isEmpty()) setOf("vysvětlení", "výpis v měně", "výsledek v měně", "výpis", "export", "paměť", "věk z paměti", "navazující otázka", "samoúprava", "rozšíření", "součin", "bod zvratu", "tarif", "dokument", "export výsledku", "důkazy", "přehled zpráv", "záměr") else setOf("důkazy", "samoúprava", "rozšíření", "součin", "bod zvratu", "tarif", "dokument", "export výsledku", "záměr"))) {
                 is cz.axiom.vega.mind.Mind.Answer -> { mindReply(chatId, d); return }
                 is cz.axiom.vega.mind.Mind.Act -> when (val ac = d.action) {
                     is cz.axiom.vega.mind.Mind.Action.SaveTable -> { saveTable(chatId, d, ac.table, ac.base); return }
@@ -970,6 +970,11 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
                         mindReply(chatId, cz.axiom.vega.mind.Mind.Answer((if (change.isNotEmpty()) "Změna hodnocení po novém dokladu – " + change.joinToString("; ") + ".\n\n" else "") + cz.axiom.vega.core.Evidence.render(a), d.skill, d.source, d.why),
                             EvidenceCards.evidenceCard(a)); return }
                     is cz.axiom.vega.mind.Mind.Action.Route -> routed = ac.intent
+                    cz.axiom.vega.mind.Mind.Action.ShowNews -> {
+                        val today = java.time.LocalDate.now(cz.axiom.vega.news.News.ZONE)
+                        val r = newsLast(today)?.takeIf { it.ok } ?: newsDigest(manual = true)
+                        val where = if (r.ok && !r.chat.isNullOrBlank()) "\n\nCelý přehled s odkazy na zdroje je v samostatné konverzaci v menu ☰ (přehled se sestavuje z RSS bez jazykového modelu)." else ""
+                        mindReply(chatId, cz.axiom.vega.mind.Mind.Answer(r.text + where, d.skill, d.source, d.why)); return }
                     is cz.axiom.vega.mind.Mind.Action.EconTable -> { econCsv(chatId, scope, ac.unit, ac.qtys, ws); coreDone(chatId, d.skill, d.source, d.why); return }
                     is cz.axiom.vega.mind.Mind.Action.Remember -> { if (ac.slot == "tarif") kv.write(tk, ac.json); mindReply(chatId, cz.axiom.vega.mind.Mind.Answer(ac.text, d.skill, d.source, d.why)); return }
                 }

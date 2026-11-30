@@ -43,4 +43,11 @@ class OpsRunScopeTest {
         val why = h.say(a, "proč?")
         assertTrue("proč po hledání: ${why.text}", why.text.contains("router") && why.text.contains("záměr"))
     }
+
+    /** Hlavní cesta „Každý den“: „ukaž ranní přehled“ v chatu spustí přehled zpráv (RSS bez modelu), ne „potřebuji model v cloudu“. */
+    @Test fun newsFromChat() {
+        val h = OpsHarness(airgap = true)
+        val r = h.say(h.o.newChat(), "ukaž ranní přehled")
+        assertTrue("přehled z chatu: ${r.text}", !r.text.contains("potřebuji model") && r.text.contains("přehled"))
+    }
 }
