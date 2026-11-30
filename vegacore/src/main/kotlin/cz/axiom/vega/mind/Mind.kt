@@ -355,8 +355,10 @@ object Mind {
     val skills: List<Skill> = listOf(explain, statementInCurrency, statement, export, memory, followUp, evidence, selfUpdate, extension, phone, digest, rate, product, breakEven, tariff, document, resultExport, quick, smallTalk)
 
     /** [only] = jen vybrané dovednosti (před routerem běží jen „navazující otázka“, ať se nemění směrování ostatních zpráv). */
-    fun decide(t: Turn, only: Set<String>? = null): Decision {
-        for (s in skills) if (only == null || s.name in only) runCatching { s.answer(t) }.getOrNull()?.let { return it } // pád dovednosti = další dovednost, ne pád obratu
+    /** [onError] = pád dovednosti (K5): obrat pokračuje další dovedností, ale pád se ohlásí (deník), neztratí se. */
+    fun decide(t: Turn, only: Set<String>? = null, onError: ((String, Throwable) -> Unit)? = null): Decision {
+        for (s in skills) if (only == null || s.name in only)
+            runCatching { s.answer(t) }.onFailure { e -> runCatching { onError?.invoke(s.name, e) } }.getOrNull()?.let { return it } // pád dovednosti = další dovednost, ne pád obratu
         return Pass
     }
 }

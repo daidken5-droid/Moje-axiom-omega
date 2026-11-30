@@ -226,4 +226,12 @@ class MindTest {
         assertEquals("výpis v měně", a.skill)
         assertTrue(a.text.replace('\u00A0', ' ').contains("≈ **50 EUR**"), a.text)
     }
+
+    /** K5: pád dovednosti obrat nezabije (rozhodne další dovednost), ale už se neztratí – jádro ho ohlásí (deník), dřív tiché spolknutí. */
+    @Test fun skillCrashIsReportedNotSwallowed() {
+        val seen = mutableListOf<String>()
+        val d = Mind.decide(Mind.Turn("100 eur na koruny", now, rates = { error("výpadek sítě") }), onError = { skill, e -> seen += "$skill: ${e.message}" })
+        assertEquals(listOf("kurz: výpadek sítě"), seen)
+        assertTrue((d as? Mind.Answer)?.skill != "kurz", "po pádu rozhodne další dovednost")
+    }
 }

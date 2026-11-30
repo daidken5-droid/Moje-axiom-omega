@@ -950,7 +950,7 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
                 attachedDocs = evDocs.size to { evDocs.map { evidenceDoc(it) } },
                 rates = { cnbTable() })  // líně: lístek ČNB jen u „… v eurech“ nad výpisem (K6)
             // jádro rozhodne (útraty z tabulky, uložit do Excelu, „proč?“, „kde bydlím?“, „a zítra?“), aplikace vykoná
-            when (val d = cz.axiom.vega.mind.Mind.decide(turn, only = if (msgAtt.isEmpty()) setOf("vysvětlení", "výpis v měně", "výpis", "export", "paměť", "navazující otázka", "samoúprava", "rozšíření", "součin", "bod zvratu", "tarif", "dokument", "export výsledku", "důkazy") else setOf("důkazy", "samoúprava", "rozšíření", "součin", "bod zvratu", "tarif", "dokument", "export výsledku"))) {
+            when (val d = cz.axiom.vega.mind.Mind.decide(turn, onError = ::coreCrash, only = if (msgAtt.isEmpty()) setOf("vysvětlení", "výpis v měně", "výpis", "export", "paměť", "navazující otázka", "samoúprava", "rozšíření", "součin", "bod zvratu", "tarif", "dokument", "export výsledku", "důkazy") else setOf("důkazy", "samoúprava", "rozšíření", "součin", "bod zvratu", "tarif", "dokument", "export výsledku"))) {
                 is cz.axiom.vega.mind.Mind.Answer -> { mindReply(chatId, d); return }
                 is cz.axiom.vega.mind.Mind.Act -> when (val ac = d.action) {
                     is cz.axiom.vega.mind.Mind.Action.SaveTable -> { saveTable(chatId, d, ac.table, ac.base); return }
@@ -1263,7 +1263,7 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
         val turn = cz.axiom.vega.mind.Mind.Turn(text, noModel = noModel, airgap = settings.airgap, prev = prev,
             attachment = if (noModel) att?.let { a -> cz.axiom.vega.mind.Mind.Attachment(a.name) { runCatching { attText(a) }.getOrNull() } } else null,
             rates = if (short) ({ cnbTable() }) else null)
-        return cz.axiom.vega.mind.Mind.decide(turn) as? cz.axiom.vega.mind.Mind.Answer
+        return cz.axiom.vega.mind.Mind.decide(turn, onError = ::coreCrash) as? cz.axiom.vega.mind.Mind.Answer
     }
 
     private fun talk(chat: String?, text: String, intent: Router.Intent.Talk, ws: Workspace?) {
@@ -1306,6 +1306,8 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
         reply(chat, a.text, card); note { selftune.routed("jádro: ${a.skill} (${a.source.label})") }
         if (a.source != cz.axiom.vega.mind.Mind.Source.VYSVETLENI) rememberDecision(chat, a.skill, a.source, a.why)
     }
+    /** Pád dovednosti jádra (K5): do deníku, ať se neztratí (obrat pokračuje další dovedností). */
+    private fun coreCrash(skill: String, e: Throwable) { note { selftune.routed("jádro: pád dovednosti $skill (${e::class.simpleName})") } }
     /** Poslední rozhodnutí konverzace pro „proč?“ (K5) – jediné místo zápisu (jádro, akce i odpověď modelu). */
     private fun rememberDecision(chat: String?, skill: String, source: cz.axiom.vega.mind.Mind.Source, why: String) {
         if (chat != null) kv.write("mind/last/$chat", JSONObject().put("skill", skill).put("source", source.name).put("why", why).toString())

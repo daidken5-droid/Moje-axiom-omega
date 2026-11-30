@@ -97,7 +97,7 @@ podmínka „bez modelu“ (`Engines.available`, `Ops.offlineOnly`), předchozí
 | nástroje (`ToolDef`) | 18 | 18 | neroste |
 
 Z inventury ubylo: P6. Zbývá P1–P5, P7. Kroky jádra: K1 ✔, K2 ✔, K3 téměř (zbývá zbytek decide() a router), K4 ✔ pro hlavní cesty,
-K5 začato (fuzz jádra MindFuzzTest: 4 000 obratů s plným kontextem, žádný pád, každé rozhodnutí s důvodem, < 500 ms – našel 1,4 s zamrznutí v „bod zvratu“, opraveno v Econ.f; důvod v deníku a na „proč?“; od noci 29./30. 11. i po odpovědi modelu – poctivé „odpověděl model, nic jsem neověřila“ bez dalšího volání modelu), K6 nezačato.
+K5 začato (fuzz jádra MindFuzzTest: 4 000 obratů s plným kontextem, žádný pád, každé rozhodnutí s důvodem, < 500 ms – našel 1,4 s zamrznutí v „bod zvratu“, opraveno v Econ.f; pád dovednosti se hlásí do deníku „jádro: pád dovednosti …“ místo tichého spolknutí; důvod v deníku a na „proč?“; od noci 29./30. 11. i po odpovědi modelu – poctivé „odpověděl model, nic jsem neověřila“ bez dalšího volání modelu), K6 nezačato.
 
 ### Noc 29./30. 11. – stav jádra
 Ops.decide() zrušeno: bod zvratu, tarif, součin, samoúprava, rozšíření, uložení odpovědi jako dokumentu, export tabulky a hodnocení důkazů
