@@ -494,10 +494,7 @@ function plusSheet() {
     <button class="row" data-act="pick"><b>📎</b><span class="grow"><b>Soubor</b><small>PDF, Word, Excel, CSV, fotka dokumentu…</small></span></button>
     <button class="row" data-act="findDocs"><b>🔎</b><span class="grow"><b>Najít v dokumentech</b><small>hledání v souborech, které už znám (i bez sítě)</small></span></button>
     <button class="row" data-act="tools"><b>⌘</b><span class="grow"><b>Nástroje</b><small>diff, kontrolní součty, inspektory, čtení URL…</small></span></button>
-  </div>
-  <details style="margin-top:10px"><summary>Pokročilé</summary><div class="list" style="margin-top:8px">
-    <button class="row" data-act="nfc"><b>◎</b><span class="grow"><b>NFC štítek – inspektor</b><small>typ karty, UID, technologie, obsah (jen čtení)</small></span></button>
-  </div></details>`);
+  </div>`);
 }
 
 function toolsSheet() {

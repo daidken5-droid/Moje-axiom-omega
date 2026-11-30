@@ -74,7 +74,7 @@ samoúpravy aplikace, projekty s kódem, rozšíření.
 |---|---|---|---|
 | P1 | Najít v dokumentech | úvod, „+“, chat „najdi v mých souborech“; správa v Nastavení | jeden vstup v UI + chat |
 | P2 | Přiložit soubor | úvod, „+“ | ponechat „+“ (u pole), úvod jen jako nápověda |
-| P3 | Čtení NFC štítku | „+ › Pokročilé“, Hardware, chat | jen Hardware + chat |
+| P3 | Čtení NFC štítku | ~~„+ › Pokročilé“, Hardware, chat~~ → jen Hardware + chat (30. 11. hotovo) | – |
 | P4 | WiFi audit | ~~Nastavení › Pro pokročilé, Hardware~~ → jen Hardware (30. 11. noc hotovo) | – |
 | P5 | Režim Bez sítě | ~~„Kdo odpovídá“, Nastavení~~ → jen „VEGA ▾ › Soukromí“, v Nastavení poznámka (29. 11. noc hotovo; i Veřejný web) | – |
 | P6 | Dočasný chat | ~~menu, „Kdo odpovídá“~~ → jen menu (29. 11. hotovo) | – |
