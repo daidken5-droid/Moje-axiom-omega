@@ -381,4 +381,14 @@ class MindTest {
         // bez úpravy dotazu zůstává obyčejný výpis
         assertEquals("výpis", (Mind.decide(Mind.Turn("kolik jsem utratil za jídlo", now, table = tb)) as Mind.Answer).skill)
     }
+
+    /** K6: „kolik mi zbylo po zaplacení jídla“ vracelo úsporu po VŠECH výdajích; „kolik by to bylo za rok?“ po otázce na útraty bez odpovědi. */
+    @Test fun statementRemainderAndFollowUpProjection() {
+        val tb = cz.axiom.vega.core.Value.Table(listOf("Datum", "Částka", "Popis"), listOf(listOf("2026-11-01", "-250,00", "Albert Praha"), listOf("2026-11-03", "-1 000,00", "Lidl"),
+            listOf("2026-11-10", "-300,00", "Shell"), listOf("2026-11-05", "30 000,00", "Výplata")))
+        val r = assertIs<Mind.Answer>(Mind.decide(Mind.Turn("kolik mi zbylo po zaplacení jídla", now, table = tb)))
+        assertTrue(r.text.replace('\u00A0', ' ').contains("zbude **28 750 Kč**"), r.text)
+        val y = assertIs<Mind.Answer>(Mind.decide(Mind.Turn("kolik by to bylo za rok?", now, table = tb, prev = "kolik jsem utratil za jídlo?")))
+        assertTrue(y.text.replace('\u00A0', ' ').contains("45 625 Kč za rok"), y.text)
+    }
 }
