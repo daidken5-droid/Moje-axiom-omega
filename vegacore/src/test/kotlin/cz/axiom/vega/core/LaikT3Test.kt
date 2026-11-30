@@ -241,6 +241,6 @@ class NightN3Test {
         val r = cz.axiom.vega.calc.CnbRates.query("kolik stojí 1 euro")
         org.junit.Assert.assertEquals("EUR", r?.from); org.junit.Assert.assertEquals("CZK", r?.to)
         org.junit.Assert.assertEquals("EUR", cz.axiom.vega.calc.CnbRates.query("kolik stojí jedno euro")?.from)
-        assertTrue(Quick.answer("kolik stojí 1 euro")!!.contains("kurz offline neznám"))
+        assertTrue(Quick.answer("kolik stojí 1 euro")!!.contains("Kurz offline neznám"))
     }
 }

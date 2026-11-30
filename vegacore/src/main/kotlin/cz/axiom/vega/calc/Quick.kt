@@ -483,7 +483,7 @@ object Quick {
         if (Regex("^(?:kolik je |preved |prevod )?$N\\s*$cur\\s+(?:na|v|do)\\s+$cur$").containsMatchIn(t) || CnbRates.query(t) != null)
             return CnbRates.query(t).let { q -> val code = q?.from?.takeIf { it != "CZK" } ?: q?.to?.takeIf { it != "CZK" } ?: "EUR"
                 val rate = mapOf("EUR" to "25,2", "USD" to "23,5", "GBP" to "29,5", "CHF" to "26", "PLN" to "5,8", "HUF" to "0,064", "JPY" to "0,16")[code] ?: "25"
-                "Aktuální kurz offline neznám. Napiš ho do dotazu, třeba „${q?.takeIf { it.from == code }?.let { fmt(it.value) } ?: "100"} ${code.lowercase()} po $rate“, a spočítám to přesně. (S modelem a zapnutým webem ti kurz dohledám.)" }
+                CnbRates.unknown(code, false, "napiš ho do dotazu, třeba „${q?.takeIf { it.from == code }?.let { fmt(it.value) } ?: "100"} ${code.lowercase()} po $rate“, a spočítám to přesně. (S modelem a zapnutým webem ti kurz dohledám.)") }
         return null
     }
 

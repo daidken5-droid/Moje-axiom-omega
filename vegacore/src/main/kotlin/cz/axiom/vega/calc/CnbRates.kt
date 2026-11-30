@@ -86,6 +86,9 @@ object CnbRates {
         return if (from == "CZK") null else Query(v, from, "CZK", w)
     }
 
+    /** Jediné znění „kurz neznám“ v celé VEGA (30. 11.: bylo pět různých) – kalkulačka bez zdroje kurzů i dovednosti jádra. */
+    fun unknown(code: String, airgap: Boolean, tail: String) = "Kurz offline neznám ($code${if (airgap) ", režim Bez sítě" else ""}) – $tail"
+
     fun code(word: String): String? = word.lowercase().let { w -> ALIAS[w] ?: when {
         w.startsWith("eur") -> "EUR"; w.startsWith("dolar") -> "USD"; w.startsWith("libr") -> "GBP"; w.startsWith("korun") -> "CZK"
         w.startsWith("frank") -> "CHF"; w.startsWith("zlot") -> "PLN"; w.startsWith("forint") -> "HUF"; w.startsWith("jen") -> "JPY"

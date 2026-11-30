@@ -1,5 +1,6 @@
 package cz.axiom.vega.mind
 
+import cz.axiom.vega.calc.Quick
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -320,5 +321,11 @@ class MindTest {
         val a = assertIs<Mind.Answer>(Mind.decide(Mind.Turn("kolik zaplatím za elektřinu 3000 kWh po 6 Kč", now)))
         assertTrue(a.text.replace('\u00A0', ' ').contains("3 000 kWh × 6 Kč = 18 000 Kč"), a.text)
         assertTrue((Mind.decide(Mind.Turn("kolik stojí 12 litrů po 38,90 Kč", now)) as Mind.Answer).text.replace('\u00A0', ' ').contains("466,8 Kč"))
+    }
+
+    /** Soudržnost 30. 11.: „kurz neznám“ má v celé VEGA jedno znění (kalkulačka bez zdroje kurzů i dovednosti jádra) – CnbRates.unknown. */
+    @Test fun rateUnknownHasOneWordingEverywhere() {
+        assertTrue(Quick.answer("100 eur na koruny", now)!!.startsWith("Kurz offline neznám (EUR) – "))
+        assertTrue((Mind.decide(Mind.Turn("100 eur na koruny", now, airgap = true, rates = { null })) as Mind.Answer).text.startsWith("Kurz offline neznám (EUR, režim Bez sítě) – "))
     }
 }

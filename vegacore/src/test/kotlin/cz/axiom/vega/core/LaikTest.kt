@@ -54,7 +54,7 @@ class LaikTest {
     @Test fun percentWordAndCurrency() {
         assertEquals("15 % z 2 400 je 360.", Quick.answer("kolik je 15 procent z 2400", now))
         assertEquals("100 EUR po 25,2 = 2 520 Kč.", Quick.answer("100 eur po 25,2", now))
-        assertTrue(Quick.answer("100 eur na koruny", now)!!.contains("kurz offline neznám"))
+        assertTrue(Quick.answer("100 eur na koruny", now)!!.contains("Kurz offline neznám"))
     }
 
     @Test fun bankSummaryRowsAndShortYear() {

@@ -85,7 +85,7 @@ object Mind {
     interface Skill { val name: String; fun answer(t: Turn): Decision? }
 
     /** Jediné znění „kurz neznám“ pro všechny dovednosti s kurzem (30. 11.: byla čtyři různá – rozhodovací tabulka i uživatel je brali jinak). */
-    private fun rateUnknown(code: String, airgap: Boolean, tail: String) = "Kurz offline neznám ($code${if (airgap) ", režim Bez sítě" else ""}) – $tail"
+    private fun rateUnknown(code: String, airgap: Boolean, tail: String) = cz.axiom.vega.calc.CnbRates.unknown(code, airgap, tail)
 
     /** Telefonní akce, které VEGA nedělá (volat, budík, hudba…) – poctivá rada, nic se nespustí. */
     private val phone = object : Skill {

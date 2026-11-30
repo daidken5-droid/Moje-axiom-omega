@@ -558,4 +558,4 @@ Opraveno (hlavní cesta „Moje dokumenty“): „najdi mi v dokumentech nájemn
 brala „kde…?“ jako dotaz) → hledání v místních dokumentech; „zpracuj výpis z banky“ bez přílohy šlo do webové rešerše → nástroj na výpis (požádá o soubor).
 Kandidáti vyřešeni v 10:17: „pusť nějakou hudbu“ → rada k akci telefonu; „kolik zaplatím za elektřinu 3000 kWh po 6 Kč“ → součin s postupem (3 000 kWh × 6 Kč = 18 000 Kč).
 Rozhodovací tabulka K1 rozšířena o 6 dnešních rozhodnutí (34 vstupů); hláška „kurz neznám“ sjednocena v jádře (4 znění → 1, `Mind.rateUnknown`).
-Návrh (soudržnost): 5. znění „Aktuální kurz offline neznám“ v kalkulačce (Quick, bez zdroje kurzů) sloučit s jádrem.
+5. znění v kalkulačce sloučeno v 11:17 – jediné znění `CnbRates.unknown` pro kalkulačku i jádro.
