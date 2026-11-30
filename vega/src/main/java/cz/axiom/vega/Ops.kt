@@ -841,8 +841,7 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
         } catch (e: java.io.IOException) { reply(chat, "Export se NEPODAŘIL: ${e.message?.take(160)}. Tabulka zůstala v chatu – zkus to znovu."); note { selftune.routed("jádro: ${act.skill} – nepodařilo se") }; return }
         reply(chat, "Uloženo: **${s.name}** – ${cz.axiom.vega.base.Text.plural(n, "řádek", "řádky", "řádků")} pro Excel (středník, desetinná čárka, čeština)${if (s.public != null) "; najdeš ho ve Stažené/VEGA" else ""}. Otevři ho v Excelu nebo Tabulkách Google.",
             JSONObject().put("type", "file").put("name", s.name))
-        note { selftune.routed("jádro: ${act.skill} (${act.source.label})") }
-        rememberDecision(chat, act.skill, act.source, act.why)
+        coreDone(chat, act.skill, act.source, act.why)
     }
 
     fun exportValue(runId: String, step: Int): JSONObject {
@@ -959,10 +958,10 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
                     is cz.axiom.vega.mind.Mind.Action.EconCalc -> {
                         when (ac.save) { cz.axiom.vega.mind.Mind.Save.FULL -> saveEcon(scope, ac.unit, chatId); cz.axiom.vega.mind.Mind.Save.PARTIAL -> kv.write(ek, ac.unit.json()); cz.axiom.vega.mind.Mind.Save.NONE -> {} }
                         mindReply(chatId, cz.axiom.vega.mind.Mind.Answer(ac.text, d.skill, d.source, d.why), ac.result?.let { econCard(ac.unit, it) }); return }
-                    is cz.axiom.vega.mind.Mind.Action.SelfUpdate -> { note { selftune.routed("jádro: ${d.skill} (${d.source.label})") }; rememberDecision(chatId, d.skill, d.source, d.why); selfUpdate0(chatId, ac.task, "uživatel"); return }
-                    cz.axiom.vega.mind.Mind.Action.SaveExtension -> { note { selftune.routed("jádro: ${d.skill} (${d.source.label})") }; rememberDecision(chatId, d.skill, d.source, d.why); saveExtension(chatId, ws ?: throw ToolError("Není otevřený žádný projekt.")); return }
-                    is cz.axiom.vega.mind.Mind.Action.SaveDocument -> if (saveLastAsDocument(chatId, ac.pdf)) { note { selftune.routed("jádro: ${d.skill} (${d.source.label})") }; rememberDecision(chatId, d.skill, d.source, d.why); return }
-                    cz.axiom.vega.mind.Mind.Action.ExportResult -> { val r = lastRunIn(chatId) ?: return; note { selftune.routed("jádro: ${d.skill} (${d.source.label})") }; rememberDecision(chatId, d.skill, d.source, d.why); exportChat(chatId, r.id); return }
+                    is cz.axiom.vega.mind.Mind.Action.SelfUpdate -> { coreDone(chatId, d.skill, d.source, d.why); selfUpdate0(chatId, ac.task, "uživatel"); return }
+                    cz.axiom.vega.mind.Mind.Action.SaveExtension -> { coreDone(chatId, d.skill, d.source, d.why); saveExtension(chatId, ws ?: throw ToolError("Není otevřený žádný projekt.")); return }
+                    is cz.axiom.vega.mind.Mind.Action.SaveDocument -> if (saveLastAsDocument(chatId, ac.pdf)) { coreDone(chatId, d.skill, d.source, d.why); return }
+                    cz.axiom.vega.mind.Mind.Action.ExportResult -> { val r = lastRunIn(chatId) ?: return; coreDone(chatId, d.skill, d.source, d.why); exportChat(chatId, r.id); return }
                     is cz.axiom.vega.mind.Mind.Action.Evidence -> {
                         val docs = (ac.previous ?: emptyList()) + ac.added
                         kv.write(evidenceKey(chatId), EvidenceCards.docsJson(docs).toString())
@@ -971,7 +970,7 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
                         mindReply(chatId, cz.axiom.vega.mind.Mind.Answer((if (change.isNotEmpty()) "Změna hodnocení po novém dokladu – " + change.joinToString("; ") + ".\n\n" else "") + cz.axiom.vega.core.Evidence.render(a), d.skill, d.source, d.why),
                             EvidenceCards.evidenceCard(a)); return }
                     is cz.axiom.vega.mind.Mind.Action.Route -> routed = ac.intent
-                    is cz.axiom.vega.mind.Mind.Action.EconTable -> { econCsv(chatId, scope, ac.unit, ac.qtys, ws); note { selftune.routed("jádro: ${d.skill} (${d.source.label})") }; return }
+                    is cz.axiom.vega.mind.Mind.Action.EconTable -> { econCsv(chatId, scope, ac.unit, ac.qtys, ws); coreDone(chatId, d.skill, d.source, d.why); return }
                     is cz.axiom.vega.mind.Mind.Action.Remember -> { if (ac.slot == "tarif") kv.write(tk, ac.json); mindReply(chatId, cz.axiom.vega.mind.Mind.Answer(ac.text, d.skill, d.source, d.why)); return }
                 }
                 cz.axiom.vega.mind.Mind.Pass -> {}
@@ -1308,9 +1307,10 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
     /** Poslední výsledek patří k této konverzaci? (navazovat „to je divné“ / „ulož to“ na výsledek z JINÉ konverzace je chyba) */
     /** Odpověď kognitivního jádra: zobrazit, zapsat do deníku a zapamatovat pro „proč?“ (K5) – jedno místo místo 4 kopií. */
     private fun mindReply(chat: String?, a: cz.axiom.vega.mind.Mind.Answer, card: JSONObject? = null) {
-        reply(chat, a.text, card); note { selftune.routed("jádro: ${a.skill} (${a.source.label})") }
-        if (a.source != cz.axiom.vega.mind.Mind.Source.VYSVETLENI) rememberDecision(chat, a.skill, a.source, a.why)
+        reply(chat, a.text, card); coreDone(chat, a.skill, a.source, a.why)
     }
+    /** Rozhodnutí jádra je vykonané: deník („jádro: dovednost (zdroj)“) + původ pro „proč?“ – jediné místo pro odpovědi i akce (30. 11.). */
+    private fun coreDone(chat: String?, skill: String, source: cz.axiom.vega.mind.Mind.Source, why: String) { note { selftune.routed("jádro: $skill (${source.label})") }; if (source != cz.axiom.vega.mind.Mind.Source.VYSVETLENI) rememberDecision(chat, skill, source, why) }
     /** Pád dovednosti jádra (K5): do deníku, ať se neztratí (obrat pokračuje další dovedností). */
     private fun coreCrash(skill: String, e: Throwable) { note { selftune.routed("jádro: pád dovednosti $skill (${e::class.simpleName})") } }
     /** Poslední rozhodnutí konverzace pro „proč?“ (K5) – jediné místo zápisu (jádro, akce i odpověď modelu). */

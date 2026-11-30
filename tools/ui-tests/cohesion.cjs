@@ -23,13 +23,16 @@ const ops = fs.readFileSync(path.join(root, 'vega/src/main/java/cz/axiom/vega/Op
 const decisionPoints = ops.filter(l => !/recall = \{/.test(l)).filter(l => /offline\(text\)|SmallTalk\.(answer|phoneAction|isForgetAll)|TD\.(summarize|request|followUp|isPastedText)|QuickDays\.followUp|Router\.route\(|memory\.recall\(|Statement\.spendQuery|currencyOnline\(text\)|Econ\.(isTariffQuestion|parseTariff|simpleProduct|isUnitQuestion|isUnitCorrection|isTableRequest|isInsisting)\(|vylepsi se\||\)rozšířen"|word\\\\p\{L\}\*\||\(csv\|excel\|export\|tabulk\)|decide\(chatId|exportFollowUp\(/.test(l)).length;
 // K4: kolikrát Ops volá jádro – každé volání s jiným (useknutým) kontextem obratu je místo, kde se jádro rozhoduje naslepo; cíl 2 (před routerem + bez modelu)
 const coreCalls = ops.filter(l => /Mind\.decide\(/.test(l)).length;
+// 30. 11.: zápis rozhodnutí jádra do deníku z jednoho místa (deník + „proč?“) – ruční kopie v Ops nesmí růst
+const journalCopies = ops.filter(l => /selftune\.routed\("jádro/.test(l)).length;
 // zpomalit nástroje: nový ToolDef jen s odůvodněním v PLAN-DEN.md
 const tools = (fs.readFileSync(path.join(root, 'vegacore/src/main/kotlin/cz/axiom/vega/core/Tools.kt'), 'utf8').match(/ToolDef\("/g) || []).length;
-const BUDGET = { duplicateActions: 2, airgapSwitches: 1, foldCopies: 0, decisionPoints: 1, coreCalls: 2, tools: 18 }; // 29. 11. – jen dolů
-console.log(`Soudržnost: ${dup.length} akcí z víc míst (${dup.map(([a, s]) => `${a}: ${s.join(' + ')}`).join('; ')}), přepínač Bez sítě ${airgapSwitches}×, ruční kopie normalizace ${foldCopies}, rozhodovací místa v Ops ${decisionPoints} (cíl 2), volání jádra ${coreCalls} (cíl 2), nástroje ${tools}.`);
+const BUDGET = { duplicateActions: 2, airgapSwitches: 1, foldCopies: 0, decisionPoints: 1, coreCalls: 2, journalCopies: 1, tools: 18 }; // 29. 11. – jen dolů
+console.log(`Soudržnost: ${dup.length} akcí z víc míst (${dup.map(([a, s]) => `${a}: ${s.join(' + ')}`).join('; ')}), přepínač Bez sítě ${airgapSwitches}×, ruční kopie normalizace ${foldCopies}, rozhodovací místa v Ops ${decisionPoints} (cíl 2), volání jádra ${coreCalls} (cíl 2), zápisy do deníku ${journalCopies}, nástroje ${tools}.`);
 assert.ok(dup.length <= BUDGET.duplicateActions, `přibyl překryv vstupů (${dup.length} > ${BUDGET.duplicateActions}) – viz SOUDRZNOST.md`);
 assert.ok(airgapSwitches <= BUDGET.airgapSwitches, `přibyl další přepínač Bez sítě (${airgapSwitches})`);
 assert.ok(foldCopies <= BUDGET.foldCopies, `přibyla ruční kopie normalizace textu (${foldCopies} > ${BUDGET.foldCopies}) – použij společnou funkci`);
 assert.ok(decisionPoints <= BUDGET.decisionPoints, `přibylo rozhodovací místo v Ops mimo jádro (${decisionPoints} > ${BUDGET.decisionPoints}) – patří do jádra (SOUDRZNOST.md K3)`);
 assert.ok(coreCalls <= BUDGET.coreCalls, `přibylo volání jádra v Ops (${coreCalls} > ${BUDGET.coreCalls}) – rozšiř kontext obratu jednoho volání (SOUDRZNOST.md K4)`);
+assert.ok(journalCopies <= BUDGET.journalCopies, `přibyla ruční kopie zápisu rozhodnutí do deníku (${journalCopies} > ${BUDGET.journalCopies}) – použij Ops.coreDone`);
 assert.ok(tools <= BUDGET.tools, `přibyl nástroj (${tools} > ${BUDGET.tools}) – nové nástroje zpomalit, odůvodni v PLAN-DEN.md`);

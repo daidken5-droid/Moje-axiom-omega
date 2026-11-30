@@ -72,8 +72,8 @@ samoúpravy aplikace, projekty s kódem, rozšíření.
 
 | # | Akce | Vstupy dnes | Směr sjednocení (návrh) |
 |---|---|---|---|
-| P1 | Najít v dokumentech | úvod, „+“, chat „najdi v mých souborech“; správa v Nastavení | jeden vstup v UI + chat |
-| P2 | Přiložit soubor | úvod, „+“ | ponechat „+“ (u pole), úvod jen jako nápověda |
+| P1 | Najít v dokumentech | úvod, „+“, chat | **vědomě ponecháno (30. 11.)**: úvod zmizí po první zprávě, „+“ je jediný trvalý vstup – úvodní tlačítko je zkratka pro prázdný chat; chat poznává i „najdi mi v dokumentech…“, „kde mám tu fakturu…“ |
+| P2 | Přiložit soubor | úvod, „+“ | **vědomě ponecháno (30. 11.)** – stejný důvod jako P1 (bez „+“ by v rozběhlé konverzaci nešlo přiložit soubor) |
 | P3 | Čtení NFC štítku | ~~„+ › Pokročilé“, Hardware, chat~~ → jen Hardware + chat (30. 11. hotovo) | – |
 | P4 | WiFi audit | ~~Nastavení › Pro pokročilé, Hardware~~ → jen Hardware (30. 11. noc hotovo) | – |
 | P5 | Režim Bez sítě | ~~„Kdo odpovídá“, Nastavení~~ → jen „VEGA ▾ › Soukromí“, v Nastavení poznámka (29. 11. noc hotovo; i Veřejný web) | – |
