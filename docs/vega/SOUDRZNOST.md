@@ -117,3 +117,15 @@ Rozhodovací místa v Ops 2 → 1.
 ### 30. 11. – struktura jádra
 `Mind.kt` (102 ř.) drží jen kostru: obrat, rozhodnutí, akce, zdroje, jediné pořadí dovedností a `decide`. Dovednosti po oblastech hlavních cest:
 soubory MindMoney.kt (peníze a výpočty), MindDocs.kt (moje dokumenty) a MindTalk.kt (rozhovor, kontext, router). Dřív 504 řádků v jednom souboru.
+
+## Stav měřítek – uzávěrka 30. 11. (20:02)
+
+| Měřítko (`cohesion.cjs`) | ráno 30. 11. | večer 30. 11. | cíl |
+|---|---|---|---|
+| akce dostupné z víc míst | 4 | 2 (P3, P7 hotovo; P1/P2 zdůvodněno) | ↓ |
+| přepínač Bez sítě | 1 | 1 | 1 ✔ |
+| ruční kopie normalizace textu | 0 | 0 | 0 ✔ |
+| rozhodovací místa mimo jádro | 2 | 0 | ✔ |
+| volání jádra v Ops | 2 | 2 | 2 ✔ |
+| zápisy rozhodnutí do deníku | – | 1 (z 8) | ↓ |
+| nástroje (`ToolDef`) | 18 | 18 | neroste |

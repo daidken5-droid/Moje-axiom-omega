@@ -575,3 +575,30 @@ Plánování přehledu (14:17): **nález** – pojistná úloha `NewsJob`, kter�
 Navazování po výpočtu (16:17, K4): **mezera** – krátké „a 20 %?“, „a z 3000?“, „a na 20 let?“, „a při 4 %?“, „a krát 9?“, „a do Silvestra?“, „a 200?“, „a 3 kg?“
 po výpočtu nefungovaly (jen „a zítra?“ u jmenin). Teď dovednost jádra „navazující výpočet“: 9 z 10 sondy. „a v dolarech?“ po kurzu eura (změna měny) hotovo v 17:17 – sonda 10/10;
 řetěz „a 20 %?“ → „a 25 %?“ funguje od 16:47 (přepočítaná otázka z posledního rozhodnutí jádra).
+
+### Uzávěrka dne 30. 11. 2026 (20:02)
+Testy na konci dne: Kotlin **570 → 589** (0 selhání), UI 6/6. CI #367–#396: 27 zelených, 2 zrušené (předběhl je novější push – mezi nimi #394
+s mým chybným commitem 7bf57ed, opraveným hned v ade559e; postup zpřísněn: commit jen po kontrole 0 selhání ve všech výsledcích). 29 commitů.
+
+| Oblast | Skutečný nález / změna | Test |
+|---|---|---|
+| K3 | **router je poslední dovednost jádra**; i dočasný chat jen přes jádro → v Ops nerozhoduje nic mimo jádro | MindTest.routerIsTheLastSkill, OpsFlowsTest |
+| K4 | **navazování po výpočtu** („a 20 %?“, „a na 20 let?“, „a 200?“, „a krát 9?“, „a 3 kg?“, „a v dolarech?“) – dřív jen jmeniny; řetěz přes poslední rozhodnutí | MindTest.followUpCalculation*, OpsRunScopeTest |
+| K5 | rozhodovací tabulka 34 vstupů; **hláška „kurz neznám“ měla 5 znění** → jedno (`CnbRates.unknown`); fuzz i s routerem a navazováním | DecisionTableTest, MindFuzzTest |
+| K6 | výpočet + kurz („25 eur plus 10 eur v korunách“), výsledek + kurz („a v eurech?“ po výpočtu), paměť + výpočet („kolik mi bude v roce 2040?“), **přehled zpráv z chatu** („co je nového“ šlo k modelu bez živých dat) | MindTest, OpsRunScopeTest.newsFromChat |
+| Sonda laik (50) | 38 přesně, 0 chybně; „20 dolarů je kolik korun“, čísla slovy, „3000 kWh po 6 Kč“, „pusť nějakou hudbu“ | MindTest |
+| Sonda router (40) | **„najdi mi v dokumentech…“, „kde mám tu fakturu…“ šly do rozhovoru; „zpracuj výpis z banky“ do webové rešerše** | MindTest.routerMyDocumentsPhrasings |
+| Ranní přehled | **zprávy s datem „… CET“ / jen datem tiše vypadávaly**; odkazy nesly fbclid/gclid; **výtah bral „Foto: ČTK“, „Čtěte také“, trhal datum**; **pojistná úloha v 05:20–05:30 běžela dokola** | NewsDateCzechTest, NewsJobTest |
+| Soudržnost | P3 (NFC jen Hardware), P7 (Nastavení z menu), P1/P2 vědomě ponecháno; zápis do deníku 8 kopií → 1; jádro rozděleno po hlavních cestách | cohesion.cjs |
+
+Soudržnost ráno × večer (`cohesion.cjs`): akce z víc míst 4 → **2** (zbylé dvě zdůvodněné), přepínač Bez sítě 1 → 1, ruční kopie normalizace 0 → 0,
+rozhodovací místa mimo jádro 2 → **0**, volání jádra 2 → 2, zápisy do deníku (nová západka) 8 → **1**, nástroje 18 → 18 (žádný nový).
+
+Poslední APK dne: `VEGA-e1a7b67.apk` (release arm64-v8a, podpis CN=AVIOR CI), 39 999 770 B,
+SHA-256 `5120644ea68d8a1dd57b22b1105d0b725f824006c886ceaa2a3a756b66f251ef` (CI #396, shodné se SHA256SUMS.txt v artefaktu).
+
+Telefon: **NEOVĚŘENO** – nic z dneška neprošlo telefonem. Scénáře připravené v PHONE-CHECKLIST řádky 50–58; navíc navazování „a 20 %?“ → „a 25 %?“,
+„ukaž ranní přehled“ se sítí a ranní přehled zítra v 05:30 (pojistná úloha nesmí běžet dokola).
+
+Návrhy (soudržnost) místo funkcí: (1) kandidát z ranního přehledu – položka s relativním odkazem vypadne, opravit jen u skutečného zdroje;
+(2) zbylé Pass ze sondy (čas v jiném městě, °C → °F, galon) jen pokud se ukážou v hlavní cestě; (3) K6 – další kombinace podle sond (výpis + výpočet).
