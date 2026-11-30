@@ -237,7 +237,10 @@ object Mind {
             val q = cz.axiom.vega.base.Text.query(t.text)
             val m = cur.find(q) ?: return null
             val to = code(m.groupValues[1])
-            val base = statement.answer(t.copy(text = q.substring(0, m.range.first))) ?: return null  // výpis bez měny
+            // „a v eurech?“ po otázce na útraty = předchozí otázka v jiné měně (sdílený kontext obratu, K4)
+            val head = q.substring(0, m.range.first).trim()
+            val ask = if (head == "a" && t.prev != null) cz.axiom.vega.base.Text.query(t.prev) else head
+            val base = statement.answer(t.copy(text = ask, prev = if (head == "a") null else t.prev)) ?: return null  // výpis bez měny
             val amounts = Regex("\\*\\*([−-]?\\d[\\d \\u00A0\\u202F]*(?:,\\d+)?) Kč\\*\\*").findAll(base.text).toList()  // tisíce s pevnou / úzkou mezerou
             if (amounts.isEmpty()) return null
             val tab = src()

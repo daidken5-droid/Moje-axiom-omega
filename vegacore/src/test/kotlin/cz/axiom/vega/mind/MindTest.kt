@@ -217,4 +217,13 @@ class MindTest {
         val off = assertIs<Mind.Answer>(Mind.decide(Mind.Turn("kolik jsem utratil v dolarech?", now, table = tb, airgap = true, rates = { null })))
         assertTrue(sp(off.text).contains("1 250,00 Kč") && off.text.contains("Kurz USD offline neznám"), off.text)
     }
+
+    /** K6 + K4: krátké „a v eurech?“ po otázce na útraty navazuje na předchozí otázku (sdílený kontext obratu) a převede ji – dřív „v eurech“ ztraceno, odpověď jen v Kč. */
+    @Test fun currencyFollowUpOnStatementQuestion() {
+        val tb = cz.axiom.vega.core.Value.Table(listOf("Datum", "Částka", "Popis"), listOf(listOf("2026-11-01", "-250,00", "Albert Praha"), listOf("2026-11-03", "-1 000,00", "Lidl")))
+        val cnb = cz.axiom.vega.calc.CnbRates.parse("27.11.2026 #230\nzemě|měna|množství|kód|kurz\nEMU|euro|1|EUR|25,000\n")
+        val a = assertIs<Mind.Answer>(Mind.decide(Mind.Turn("a v eurech?", now, prev = "kolik jsem utratil za jídlo?", table = tb, rates = { cnb })))
+        assertEquals("výpis v měně", a.skill)
+        assertTrue(a.text.replace('\u00A0', ' ').contains("≈ **50 EUR**"), a.text)
+    }
 }
