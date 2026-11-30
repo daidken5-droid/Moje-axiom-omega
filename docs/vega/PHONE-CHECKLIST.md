@@ -25,7 +25,7 @@ Zařízení: ____________________ · Android: ______ · APK (commit / SHA-256): 
 | 24 | Velké systémové písmo, Android 15 (lišty, klávesnice). | Nic se neořízne, pole pro psaní není zakryté. | |
 | 36 | Bez sítě + mikrofon. | Bez místního rozpoznávání hláška „napiš text“, nic se nespustí. | |
 | 37 | Rešerše s ověřovačem citací. | U každé citace štítek „podporuje“ / „odporuje“ / „nedostačuje“ / „bez citace“, nahoře souhrn s počty („tvrzení přímo doloženo“); nepodložené věty vynechány, rozpor vidět. | |
-| 39 | „WiFi audit“ poprvé (Pro pokročilé). | Vysvětlení „Proč WiFi potřebuje polohu“ před systémovým dialogem. | |
+| 39 | WiFi audit poprvé (Hardware → „Sítě v okolí“). | Vysvětlení „Proč WiFi potřebuje polohu“ před systémovým dialogem. | |
 | 40 | Samoúprava: hotové sestavení (nejdřív zapnout přepínač „Samoúpravy aplikace“ v Pro pokročilé – výchozí je vypnuto). | Nabídne „Projít změny a nainstalovat“, instalaci potvrdí uživatel v systému. | |
 | 1a | Výchozí stav po čisté instalaci: samoúpravy vypnuté, v „+“ ani v menu není Hardware / WiFi / Projekty, úvod nejvýš 6 akcí. | Odpovídá popisu. | |
 

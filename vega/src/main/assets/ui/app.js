@@ -689,8 +689,7 @@ function settingsSheet() {
 
     <h3>Hardware a projekty</h3>
     <div class="list">
-      <button class="row" data-act="hw"><b>🛠</b><span class="grow"><b>Hardware</b><small>virtuální karta (HCE), NFC štítky, QR, Bluetooth, root</small></span></button>
-      <button class="row" data-act="wifi"><b>📶</b><span class="grow"><b>WiFi audit</b><small>kanály, signál, kontrola zabezpečení tvé sítě</small></span></button>
+      <button class="row" data-act="hw"><b>🛠</b><span class="grow"><b>Hardware</b><small>WiFi audit, virtuální karta (HCE), NFC štítky, QR, Bluetooth, root</small></span></button>
       <button class="row" data-act="libTab" data-tab="projects"><b>▣</b><span class="grow"><b>Projekty s kódem</b><small>založit nebo otevřít projekt</small></span></button>
       <button class="row" data-act="folder"><b>📁</b><span class="grow"><b>Projekt ze složky</b><small>pracuji v kopii, originál nechám být</small></span></button>
     </div>
