@@ -12,7 +12,7 @@ class MindFuzzTest {
     private val now = java.time.ZonedDateTime.of(2026, 11, 30, 10, 0, 0, 0, java.time.ZoneId.of("Europe/Prague"))
     private val words = listOf("kolik", "je", "proč", "ulož", "do", "excelu", "v", "eurech", "a", "zítra", "cena", "250", "náklad", "fixní", "8000", "kusů",
         "roční", "tarif", "měsíčně", "2 400", "Kč", "vylepši", "se", ":", "pravdivé", "---", "\n---\n", "utratil", "za", "jídlo", "×", "17", "*", "%", "?", "!",
-        "shrň", "to", "kde", "bydlím", "dvanáct", "krát", "sto", "tisíc", "kWh", "po", "mi", "bude", "v roce", "2040", "a v eurech", "zprávy", "co je nového", "najdi", "dokumentech", "pusť", "hudbu", "jako", "rozšíření", "PDF", "Wordu", "tabulku", "na", "svatbu", "spletl", "jsem", "-", "‮", " ", "😀", "0", "-1", "1e999")
+        "shrň", "to", "kde", "bydlím", "dvanáct", "krát", "sto", "tisíc", "kWh", "po", "mi", "bude", "v roce", "2040", "a v eurech", "zprávy", "a 20 %", "a z 3000", "a na 20 let", "a krát 9", "a do Silvestra", "a v dolarech", "co je nového", "najdi", "dokumentech", "pusť", "hudbu", "jako", "rozšíření", "PDF", "Wordu", "tabulku", "na", "svatbu", "spletl", "jsem", "-", "‮", " ", "😀", "0", "-1", "1e999")
 
     @Test fun noSkillCrashesAndEveryDecisionIsExplained() {
         val rnd = kotlin.random.Random(30_11)
@@ -24,7 +24,7 @@ class MindFuzzTest {
                 1 -> String(CharArray(rnd.nextInt(0, 60)) { (rnd.nextInt(32, 0x2FF)).toChar() })
                 2 -> words.random(rnd).repeat(rnd.nextInt(1, 400))
                 else -> List(rnd.nextInt(1, 5)) { words.random(rnd) }.joinToString("") }
-            val t = Mind.Turn(text, now, noModel = rnd.nextBoolean(), airgap = rnd.nextBoolean(), prev = if (rnd.nextBoolean()) "kolik jsem utratil za jídlo?" else null,
+            val t = Mind.Turn(text, now, noModel = rnd.nextBoolean(), airgap = rnd.nextBoolean(), prev = listOf(null, "kolik jsem utratil za jídlo?", "kolik je 15 % z 2400", "hypotéka 3 mil. na 30 let, 5 %", "100 eur na koruny", "8000".repeat(200), "a 20 %?").random(rnd),
                 recall = { q -> if (rnd.nextBoolean() && q.contains("kolik je mi")) "Podle paměti: „Je mi 36 let“." else null }, table = if (rnd.nextBoolean()) tb else null, last = Mind.Answer("", "rychlé výpočty", Mind.Source.VYPOCET, "test"),
                 rates = { if (rnd.nextBoolean()) cnb else null },
                 tariff = Mind.Saved(cz.axiom.vega.core.Econ.Tariff(2400.0, 250.0), 60_000L),
