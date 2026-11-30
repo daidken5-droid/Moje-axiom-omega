@@ -78,7 +78,7 @@ samoúpravy aplikace, projekty s kódem, rozšíření.
 | P4 | WiFi audit | ~~Nastavení › Pro pokročilé, Hardware~~ → jen Hardware (30. 11. noc hotovo) | – |
 | P5 | Režim Bez sítě | ~~„Kdo odpovídá“, Nastavení~~ → jen „VEGA ▾ › Soukromí“, v Nastavení poznámka (29. 11. noc hotovo; i Veřejný web) | – |
 | P6 | Dočasný chat | ~~menu, „Kdo odpovídá“~~ → jen menu (29. 11. hotovo) | – |
-| P7 | Nastavení | menu, avatar, „Vlastní server a klíče…“ | menu + avatar (běžný vzor), třetí odkaz zrušit |
+| P7 | Nastavení | ~~menu, avatar, „Vlastní server a klíče…“~~ → menu (+ nedostupný poskytovatel vede rovnou k doplnění klíče); v „Kdo odpovídá“ jen poznámka (30. 11. hotovo) | – |
 
 Kód (už sjednoceno tento týden): kontrola Bez sítě u GitHubu (`Ops.gh`), poznámky pod odpovědí (`Quick.withNote`),
 podmínka „bez modelu“ (`Engines.available`, `Ops.offlineOnly`), předchozí otázka (`Ops.prevUserText`), hlášky Bez sítě
