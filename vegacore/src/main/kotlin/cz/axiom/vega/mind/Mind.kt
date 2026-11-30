@@ -260,6 +260,25 @@ object Mind {
         }
     }
 
+    /** K6 + K4 – „a v eurech?“ po výpočtu v Kč („kolik je 15 % z 2 400 Kč“): předchozí otázku spočítá kalkulačka, poslední částku v Kč převede kurz ČNB. */
+    private val resultInCurrency = object : Skill {
+        override val name = "výsledek v měně"
+        private val ask = Regex("^a (?:v|ve|na|do) (eur\\w*|dolar\\w*|usd|libr\\w*|gbp|frank\\w*|chf|zlot\\w*|pln)$")
+        override fun answer(t: Turn): Answer? {
+            val prev = t.prev ?: return null
+            val src = t.rates ?: return null
+            val m = ask.find(cz.axiom.vega.base.Text.query(t.text)) ?: return null
+            val to = cz.axiom.vega.calc.CnbRates.code(m.groupValues[1]) ?: return null
+            val base = Quick.answer(prev, t.now) ?: return null
+            val kc = Regex("([−-]?\\d[\\d \\u00A0\\u202F]*(?:,\\d+)?) Kč").findAll(base).lastOrNull() ?: return null  // výsledek = poslední částka v Kč
+            val v = cz.axiom.vega.core.CzNum.parse(kc.groupValues[1].replace('−', '-').replace(Regex("[\\s\\u00A0\\u202F]"), ""), false) ?: return null
+            val tab = src() ?: return Answer("$base\n_Kurz $to offline neznám${if (t.airgap) " (režim Bez sítě)" else ""} – výsledek nechávám v Kč._", name, Source.VYPOCET, "navazuje na předchozí výpočet, kurz není k dispozici")
+            val x = cz.axiom.vega.calc.CnbRates.convert(tab, kotlin.math.abs(v), "CZK", to) ?: return null
+            return Answer("$base\n${kc.groupValues[1].trimStart('−', '-')} Kč ≈ **${Quick.fmtPublic(Math.round(x * 100) / 100.0)} $to**\n_(kurz ČNB k ${tab.date}; referenční fixing)_",
+                name, Source.KURZ, "kombinace dovedností: „a v …?“ navazuje na předchozí výpočet („${prev.take(40)}“), kurz ČNB převedl výsledek")
+        }
+    }
+
     /** „kde bydlím?“, „jak se jmenuju?“ – z toho, co si uživatel nechal zapamatovat (bez modelu i bez sítě). */
     private val memory = object : Skill {
         override val name = "paměť"
@@ -401,7 +420,7 @@ object Mind {
     }
 
     /** Pořadí je jediné a popsané: vysvětlení (jen na „proč?“ po odpovědi jádra), výpis v měně (kombinace výpis + kurz, K6), výpis (jen s tabulkou z této konverzace), export výpisu (akce, vykoná aplikace), paměť (vlastní údaj má přednost), navazující otázka (jen s předchozí zprávou), důkazy (≥ 2 doklady), samoúprava a rozšíření (akce, jen s GitHubem / v projektu), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), výpočet v měně (K6: součet + kurz), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), kurz ČNB (jen se zdrojem kurzů, před kalkulačkou), součin, bod zvratu, tarif, uložení odpovědi jako dokumentu a export výsledku (před routerem), pak výpočty, pak malé řeči (jen bez modelu), nakonec router záměrů (jen s kontextem routeru) – i rozhovor s modelem je jeho záměr. */
-    val skills: List<Skill> = listOf(explain, statementInCurrency, statement, export, memory, followUp, evidence, selfUpdate, extension, phone, digest, calcInCurrency, rate, product, breakEven, tariff, document, resultExport, quick, smallTalk, router)
+    val skills: List<Skill> = listOf(explain, statementInCurrency, resultInCurrency, statement, export, memory, followUp, evidence, selfUpdate, extension, phone, digest, calcInCurrency, rate, product, breakEven, tariff, document, resultExport, quick, smallTalk, router)
 
     /** [only] = jen vybrané dovednosti (před routerem běží jen „navazující otázka“, ať se nemění směrování ostatních zpráv). */
     /** [onError] = pád dovednosti (K5): obrat pokračuje další dovedností, ale pád se ohlásí (deník), neztratí se. */

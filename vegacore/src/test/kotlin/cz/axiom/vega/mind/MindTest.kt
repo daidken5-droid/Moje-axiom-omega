@@ -22,7 +22,7 @@ class MindTest {
         listOf("napiš mi e-mail šéfovi", "co je CV", "Operation Prato").forEach { assertEquals(Mind.Pass, Mind.decide(Mind.Turn(it, now)), it) }
     }
 
-    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("vysvětlení", "výpis v měně", "výpis", "export", "paměť", "navazující otázka", "důkazy", "samoúprava", "rozšíření", "telefon", "výtah", "výpočet v měně", "kurz", "součin", "bod zvratu", "tarif", "dokument", "export výsledku", "rychlé výpočty", "malé řeči", "záměr"), Mind.skills.map { it.name })
+    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("vysvětlení", "výpis v měně", "výsledek v měně", "výpis", "export", "paměť", "navazující otázka", "důkazy", "samoúprava", "rozšíření", "telefon", "výtah", "výpočet v měně", "kurz", "součin", "bod zvratu", "tarif", "dokument", "export výsledku", "rychlé výpočty", "malé řeči", "záměr"), Mind.skills.map { it.name })
 
     /** K3: malé řeči jen bez modelu – s modelem „ahoj“ patří rozhovoru s modelem. */
     @Test fun smallTalkOnlyWithoutModel() {
@@ -278,5 +278,15 @@ class MindTest {
         // volná otázka = záměr rozhovor (jádro ho předá modelu přes aplikaci)
         assertIs<cz.axiom.vega.core.Router.Intent.Talk>(((Mind.decide(Mind.Turn("napiš mi básničku", now, routerCtx = ctx)) as Mind.Act).action as Mind.Action.Route).intent)
         assertEquals(Mind.Pass, Mind.decide(Mind.Turn("napiš mi básničku", now)))
+    }
+
+    /** K6 + K4: „a v eurech?“ po výpočtu v korunách (nejen po výpisu) – předchozí otázka ze sdíleného kontextu, výpočet + kurz ČNB. */
+    @Test fun currencyFollowUpAfterCalculation() {
+        val cnb = cz.axiom.vega.calc.CnbRates.parse("27.11.2026 #230\nzemě|měna|množství|kód|kurz\nEMU|euro|1|EUR|25,000\n")
+        val a = assertIs<Mind.Answer>(Mind.decide(Mind.Turn("a v eurech?", now, prev = "kolik je 15 % z 2 400 Kč", rates = { cnb })))
+        assertEquals("výsledek v měně", a.skill)
+        assertTrue(a.text.replace('\u00A0', ' ').contains("360 Kč ≈ **14,4 EUR**"), a.text)
+        // předchozí výsledek bez korun = nic se nevymýšlí
+        assertTrue((Mind.decide(Mind.Turn("a v eurech?", now, prev = "kolik je 7 krát 8", rates = { cnb })) as? Mind.Answer)?.skill != "výsledek v měně")
     }
 }
