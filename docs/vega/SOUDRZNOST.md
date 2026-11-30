@@ -108,3 +108,7 @@ rozhodovací místa 2 (cíl splněn). K6: „přehled zpráv“ z chatu (hlavní
 Hlavní cesta zprávy má jediné rozhodovací místo – jádro (`Mind`): přesné dovednosti, akce, a nakonec router záměrů (akce `Route`, zdroj „záměr“),
 včetně rozhovoru s modelem. Ops jen vykoná. Odpoledne i dočasný chat: router jen přes jádro (společná funkce `Ops.coreDecision`) – rozhodovací místa mimo jádro 0.
 Rozhodovací místa v Ops 2 → 1.
+
+### 30. 11. – struktura jádra
+`Mind.kt` (102 ř.) drží jen kostru: obrat, rozhodnutí, akce, zdroje, jediné pořadí dovedností a `decide`. Dovednosti po oblastech hlavních cest:
+`MindMoney.kt` (peníze a výpočty), `MindDocs.kt` (moje dokumenty), `MindTalk.kt` (rozhovor, kontext, router). Dřív 504 řádků v jednom souboru.
