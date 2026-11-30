@@ -353,4 +353,13 @@ class MindTest {
         assertTrue(a("napiš mi básničku", "a 20 %?")?.skill != "navazující výpočet")
         assertTrue((Mind.decide(Mind.Turn("a 20 %?", now)) as? Mind.Answer)?.skill != "navazující výpočet")
     }
+
+    /** K4 + K5: řetěz navazování („a 20 %?“ → „a 25 %?“) – předchozí otázka je sama navazující, jádro vezme přepočítanou otázku z posledního rozhodnutí. */
+    @Test fun followUpCalculationChains() {
+        val last = Mind.Answer("", "navazující výpočet", Mind.Source.VYPOCET, "krátká otázka navazuje na předchozí výpočet: „kolik je 20 % z 2400“")
+        val a = assertIs<Mind.Answer>(Mind.decide(Mind.Turn("a 25 %?", now, prev = "a 20 %?", last = last)))
+        assertTrue(a.text.replace('\u00A0', ' ').contains("600"), a.text)
+        // bez posledního navazujícího rozhodnutí se nic nedomýšlí
+        assertTrue((Mind.decide(Mind.Turn("a 25 %?", now, prev = "a 20 %?")) as? Mind.Answer)?.skill != "navazující výpočet")
+    }
 }

@@ -394,11 +394,12 @@ object Mind {
             return out.distinct().filter { it != prev }
         }
         override fun answer(t: Turn): Answer? {
-            val prev = t.prev ?: return null
             if (t.text.length > 40) return null
             val f = cz.axiom.vega.base.Text.query(t.text)
             if (!f.startsWith("a ")) return null
-            if (calc(prev, t) == null) return null   // předchozí otázka nebyla výpočet → nic nedomýšlet
+            // řetěz („a 20 %?“ → „a 25 %?“): předchozí zpráva je sama navazující – přepočítaná otázka je v důvodu posledního rozhodnutí (K5)
+            val chained = t.last?.takeIf { it.skill == name }?.why?.let { Regex("„([^“]+)“").find(it)?.groupValues?.get(1) }
+            val prev = (t.prev?.takeIf { calc(it, t) != null } ?: chained) ?: return null   // předchozí otázka nebyla výpočet → nic nedomýšlet
             for (q in swap(prev, f, t.text)) calc(q, t)?.let { r -> return Answer(r.text, name, r.source, "krátká otázka navazuje na předchozí výpočet: „$q“") }
             return null
         }

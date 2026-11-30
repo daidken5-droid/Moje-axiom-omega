@@ -50,4 +50,13 @@ class OpsRunScopeTest {
         val r = h.say(h.o.newChat(), "ukaž ranní přehled")
         assertTrue("přehled z chatu: ${r.text}", !r.text.contains("potřebuji model") && r.text.contains("přehled"))
     }
+
+    /** K4 celou cestou: „kolik je 15 % z 2400“ → „a 20 %?“ → „a 25 %?“ (řetěz přes poslední rozhodnutí jádra uložené v konverzaci). */
+    @Test fun followUpCalculationChainThroughOps() {
+        val h = OpsHarness(airgap = true); val c = h.o.newChat()
+        h.say(c, "kolik je 15 % z 2400")
+        assertTrue(h.say(c, "a 20 %?").text.contains("480"))
+        val r = h.say(c, "a 25 %?").text
+        assertTrue("řetěz: $r", r.contains("600"))
+    }
 }
