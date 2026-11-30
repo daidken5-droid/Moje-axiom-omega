@@ -23,4 +23,11 @@ class MerchantQueryTest {
         // bez vyloučení beze změny
         a("kolik jsem utratil za jídlo").let { assertTrue(it, it.contains("−1 200,50 Kč**")) }
     }
+    /** Noc 30. 11.: dva měsíce v jedné otázce vracely jen první měsíc (tichá chybná odpověď). */
+    @Test fun twoMonthsAnswerBothAndCompare() {
+        a("kolik jsem utratil za jídlo v říjnu a v listopadu").let { assertTrue(it, it.contains("říjen 2026") && it.contains("−1 000,00") && it.contains("listopad 2026") && it.contains("−200,50")) }
+        a("o kolik víc jsem utratil v listopadu než v říjnu").let { assertTrue(it, it.contains("−1 259,00") && it.contains("−16 359,50") && it.contains("15 100,50 Kč** víc")) }
+        // jeden měsíc beze změny
+        a("kolik jsem utratil v říjnu").let { assertTrue(it, it.contains("**−1 259,00 Kč**") && !it.contains("listopad")) }
+    }
 }

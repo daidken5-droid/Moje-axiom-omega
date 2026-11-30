@@ -378,8 +378,24 @@ object Statement {
         // „kolik stojí…“ (přítomný čas) je otázka na cenu, ne na výpis
         val biggestQ = Regex("nejvetsi (platb|jednotliv|castk)|nejdrazsi (platb|nakup|vec)|co jsem (nejvic|nejvice) (zaplatil|utratil|platil)").containsMatchIn(q)
         if (!incomeQ && !saldoQ && !biggestQ && !Regex("utrat|utraci|utracim|utracel|\\bstal[oa]?\\b|dal[a]? jsem|zaplatil|platil|vydaj|vydal").containsMatchIn(q)) return null
+        // dva a víc měsíců („v říjnu a v listopadu“, „o kolik víc v listopadu než v říjnu“) → stejná otázka pro každý měsíc zvlášť + rozdíl
+        // (dřív se vzal jen první nalezený měsíc – tichá chybná odpověď)
+        val named = MONTH_RX.indices.filter { MONTH_RX[it].containsMatchIn(q) }
+        if (named.size >= 2) {
+            val one = named.map { m -> m to spendQuery(t, MONTH_RX.foldIndexed(q) { i, acc, rx -> if (i == m) acc else rx.replace(acc, " ") }) }
+            if (one.any { it.second == null }) return null
+            fun amount(s: String) = Regex("\\*\\*([−\\-]?[\\d\\s\u00A0\u202F]+(?:,\\d+)?) Kč\\*\\*").find(s)?.groupValues?.get(1)?.replace(Regex("[\\s\u00A0\u202F]"), "")?.replace('−', '-')?.replace(',', '.')?.toDoubleOrNull()
+            val parts = one.map { (_, s) -> s!!.lines().first() }
+            val am = one.map { amount(it.second!!) }
+            val diff = if (am.size == 2 && am.all { it != null } && Regex("o kolik|rozdil|\\bnez\\b|oproti|srovn|porovn").containsMatchIn(q)) {
+                val (a0, a1) = kotlin.math.abs(am[0]!!) to kotlin.math.abs(am[1]!!)
+                val (m0, m1) = MONTH_NAMES[named[0]] to MONTH_NAMES[named[1]]
+                "\nRozdíl: ${if (a1 >= a0) m1 else m0} o **${CzNum.format(kotlin.math.abs(a1 - a0))} Kč** víc než ${if (a1 >= a0) m0 else m1}."
+            } else ""
+            return parts.joinToString("\n") { "• $it" } + diff + "\n_Každý měsíc spočítán zvlášť z tabulky výpisu, bez modelu._"
+        }
         // měsíc v dotazu („v říjnu“, „za listopad“, „minulý / tento měsíc“) → jen pohyby toho měsíce (data v tabulce jsou ISO rrrr-mm-dd)
-        val months = t.rows.mapNotNull { r -> r.getOrNull(0)?.takeIf { Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(it) }?.take(7) }.distinct().sorted()
+        val months =t.rows.mapNotNull { r -> r.getOrNull(0)?.takeIf { Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(it) }?.take(7) }.distinct().sorted()
         val mi = MONTH_RX.indexOfFirst { it.containsMatchIn(q) }
         val ym: String? = when {
             mi >= 0 -> months.lastOrNull { it.endsWith("-%02d".format(mi + 1)) } ?: "?-%02d".format(mi + 1)
