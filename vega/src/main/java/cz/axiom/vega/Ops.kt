@@ -1017,11 +1017,12 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
     fun chatTemp(text: String, ids: List<String> = emptyList()) { take(ids); if (text.isBlank()) { idleIfFree(); return }; chatTemp0(text) } // dočasný chat přílohy nebere (nic neukládá)
 
     private fun chatTemp0(text: String) = submit {
-        val intent = Router.route(text, Router.Ctx(false, null, false, false, null))
-        if (intent is Router.Intent.Remember) { reply(null, "V dočasném chatu si nic neukládám – tohle zapomenu po zavření okna."); return@submit }
-        // stejné rozhodnutí jako v hlavním chatu (K4): přesná odpověď jádra má přednost před modelem; jádro bez modelu i jako záloha
+        // stejné rozhodnutí jako v hlavním chatu (K3/K4): jádro včetně routeru jako poslední dovednosti – „pamatuj si“ se tu neukládá
         val noModel = offlineOnly()
-        val a = coreAnswer(text, null, noModel, tempTurns.lastOrNull()?.first)?.text
+        val d = coreDecision(text, null, noModel, tempTurns.lastOrNull()?.first, routerCtx = Router.Ctx(false, null, false, false, null))
+        if (((d as? cz.axiom.vega.mind.Mind.Act)?.action as? cz.axiom.vega.mind.Mind.Action.Route)?.intent is Router.Intent.Remember) {
+            reply(null, "V dočasném chatu si nic neukládám – tohle zapomenu po zavření okna."); return@submit }
+        val a = (d as? cz.axiom.vega.mind.Mind.Answer)?.text
             ?: llmOrNull(null, listOf(ChatMessage(Role.SYSTEM, SYSTEM_TALK + "\nDOČASNÝ CHAT: nic z něj neukládej, neodkazuj na paměť.")) + history(null, tempTurns) + ChatMessage(Role.USER, text), consent = null)
             ?: (if (!noModel) coreAnswer(text, null, true, null)?.text else null) ?: "Bez připojeného cloudu ti v dočasném chatu odpovím jen na jednoduché věci (čas, výpočty). Klíč přidáš v Nastavení."
         tempTurns += text to a; if (tempTurns.size > 20) tempTurns.removeAt(0)
@@ -1266,13 +1267,16 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
 
     /** JEDINÉ místo, kde cesta rozhovoru (hlavní i dočasný chat) volá kognitivní jádro (K4). S modelem rozhodne jádro jen krátké zprávy
      *  bez přílohy (výpočet, kurz ČNB, rada); bez modelu i výtah z přílohy / vloženého textu a malé řeči. null = odpoví model (nebo „nevím“). */
-    private fun coreAnswer(text: String, att: Value.Bytes?, noModel: Boolean, prev: String?): cz.axiom.vega.mind.Mind.Answer? {
+    private fun coreAnswer(text: String, att: Value.Bytes?, noModel: Boolean, prev: String?): cz.axiom.vega.mind.Mind.Answer? =
+        coreDecision(text, att, noModel, prev) as? cz.axiom.vega.mind.Mind.Answer
+    /** Rozhodnutí jádra v cestě rozhovoru; s [routerCtx] i záměr routeru (dočasný chat – „pamatuj si“ se tam neukládá). */
+    private fun coreDecision(text: String, att: Value.Bytes?, noModel: Boolean, prev: String?, routerCtx: Router.Ctx? = null): cz.axiom.vega.mind.Mind.Decision {
         val short = att == null && text.length < 200
-        if (!noModel && !short) return null
+        if (!noModel && !short && routerCtx == null) return cz.axiom.vega.mind.Mind.Pass
         val turn = cz.axiom.vega.mind.Mind.Turn(text, noModel = noModel, airgap = settings.airgap, prev = prev,
             attachment = if (noModel) att?.let { a -> cz.axiom.vega.mind.Mind.Attachment(a.name) { runCatching { attText(a) }.getOrNull() } } else null,
-            rates = if (short) ({ cnbTable() }) else null)
-        return cz.axiom.vega.mind.Mind.decide(turn, onError = ::coreCrash) as? cz.axiom.vega.mind.Mind.Answer
+            rates = if (short) ({ cnbTable() }) else null, routerCtx = routerCtx)
+        return cz.axiom.vega.mind.Mind.decide(turn, onError = ::coreCrash)
     }
 
     private fun talk(chat: String?, text: String, intent: Router.Intent.Talk, ws: Workspace?) {
