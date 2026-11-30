@@ -23,7 +23,7 @@ class MindTest {
         listOf("napiš mi e-mail šéfovi", "co je CV", "Operation Prato").forEach { assertEquals(Mind.Pass, Mind.decide(Mind.Turn(it, now)), it) }
     }
 
-    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("vysvětlení", "výpis v měně", "výsledek v měně", "výpis", "export", "paměť", "věk z paměti", "navazující otázka", "důkazy", "samoúprava", "rozšíření", "telefon", "výtah", "výpočet v měně", "kurz", "součin", "bod zvratu", "tarif", "dokument", "export výsledku", "přehled zpráv", "rychlé výpočty", "malé řeči", "záměr"), Mind.skills.map { it.name })
+    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("vysvětlení", "výpis v měně", "výsledek v měně", "výpis", "export", "paměť", "věk z paměti", "navazující otázka", "navazující výpočet", "důkazy", "samoúprava", "rozšíření", "telefon", "výtah", "výpočet v měně", "kurz", "součin", "bod zvratu", "tarif", "dokument", "export výsledku", "přehled zpráv", "rychlé výpočty", "malé řeči", "záměr"), Mind.skills.map { it.name })
 
     /** K3: malé řeči jen bez modelu – s modelem „ahoj“ patří rozhovoru s modelem. */
     @Test fun smallTalkOnlyWithoutModel() {
@@ -334,5 +334,23 @@ class MindTest {
         for (q in listOf("co je nového", "ukaž ranní přehled", "jaké jsou dnešní zprávy", "zprávy", "pošli mi přehled zpráv"))
             assertEquals(Mind.Action.ShowNews, (Mind.decide(Mind.Turn(q, now)) as? Mind.Act)?.action, q)
         assertTrue((Mind.decide(Mind.Turn("napiš zprávu šéfovi", now)) as? Mind.Act)?.action != Mind.Action.ShowNews)
+    }
+
+    /** K4: krátké navazování po výpočtu („a 20 %?“, „a na 20 let?“, „a 200?“, „a krát 9?“, „a 3 kg?“) – dřív fungovalo jen u jmenin; jádro nahradí změněný údaj v předchozí otázce. */
+    @Test fun followUpCalculationReplacesTheChangedValue() {
+        val cnb = cz.axiom.vega.calc.CnbRates.parse("27.11.2026 #230\nzemě|měna|množství|kód|kurz\nEMU|euro|1|EUR|25,000\n")
+        fun a(prev: String, q: String) = (Mind.decide(Mind.Turn(q, now, prev = prev, rates = { cnb })) as? Mind.Answer)
+        fun sp(x: String?) = x?.replace('\u00A0', ' ').orEmpty()
+        assertTrue(sp(a("kolik je 15 % z 2400", "a 20 %?")?.text).contains("480"))
+        assertTrue(sp(a("kolik je 15 % z 2400", "a z 3000?")?.text).contains("450"))
+        assertTrue(sp(a("100 eur na koruny", "a 200?")?.text).contains("5 000"))
+        assertTrue(sp(a("kolik je 7 krát 8", "a krát 9?")?.text).contains("63"))
+        assertTrue(sp(a("2,5 kg na gramy", "a 3 kg?")?.text).contains("3 000 g"))
+        val h = a("hypotéka 3 mil. na 30 let, 5 %", "a na 20 let?"); assertTrue(sp(h?.text).contains("20 let"), sp(h?.text))
+        assertEquals("navazující výpočet", h?.skill)
+        assertTrue(h!!.why.contains("hypotéka 3 mil. na 20 let"), h.why)
+        // nic se nedomýšlí: bez předchozí otázky nebo bez čísla předchozí otázky
+        assertTrue(a("napiš mi básničku", "a 20 %?")?.skill != "navazující výpočet")
+        assertTrue((Mind.decide(Mind.Turn("a 20 %?", now)) as? Mind.Answer)?.skill != "navazující výpočet")
     }
 }

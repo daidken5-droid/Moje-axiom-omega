@@ -572,3 +572,6 @@ Hlavní cesta „Každý den“ z chatu (13:47): **mezera** – „co je nového
 Teď dovednost jádra „přehled zpráv“ (akce ShowNews): dnešní hotový přehled, jinak sestavení stejným kódem jako ráno (RSS bez modelu).
 Plánování přehledu (14:17): **nález** – pojistná úloha `NewsJob`, která doběhla v 05:20–05:30, se po úspěchu přeplánovala na dnešek se zpožděním 0
 (`nextDay` před 05:30 = dnes) → běžela dokola do 05:30 (buzení, baterie). Opraveno `NewsAlarms.dayAfterSuccess` (den po aktuálním okně).
+Navazování po výpočtu (16:17, K4): **mezera** – krátké „a 20 %?“, „a z 3000?“, „a na 20 let?“, „a při 4 %?“, „a krát 9?“, „a do Silvestra?“, „a 200?“, „a 3 kg?“
+po výpočtu nefungovaly (jen „a zítra?“ u jmenin). Teď dovednost jádra „navazující výpočet“: 9 z 10 sondy. Kandidát: „a v dolarech?“ po kurzu eura (změna měny);
+omezení: navazuje na bezprostředně předchozí otázku uživatele (řetěz „a 20 %?“ → „a 25 %?“ zatím ne).

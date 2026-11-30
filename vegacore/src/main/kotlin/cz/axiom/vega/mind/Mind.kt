@@ -372,6 +372,38 @@ object Mind {
         override fun answer(t: Turn): Decision? = if (t.inProject && cmd.containsMatchIn(t.text)) Act(Action.SaveExtension, name, Source.APLIKACE, "pokyn uložit otevřený projekt jako rozšíření") else null
     }
 
+    /** K4 – „a 20 %?“, „a z 3000?“, „a na 20 let?“, „a při 4 %?“, „a krát 9?“, „a do Silvestra?“, „a 200?“, „a 3 kg?“ po výpočtu:
+     *  v předchozí otázce se nahradí změněný údaj a spočítá se znovu stávajícími dovednostmi (kurz, součin, kalkulačka). Nic se nedomýšlí:
+     *  když předchozí otázka nebyla výpočet nebo náhrada nesedí, dovednost mlčí. */
+    private val followUpCalc = object : Skill {
+        override val name = "navazující výpočet"
+        private val N = "\\d+(?:[  ]\\d{3})*(?:[.,]\\d+)?"
+        private fun calc(text: String, t: Turn): Answer? = (rate.answer(t.copy(text = text, prev = null)) as? Answer)
+            ?: (product.answer(t.copy(text = text, prev = null)) as? Answer) ?: (quick.answer(t.copy(text = text, prev = null)) as? Answer)
+        private fun swap(prev: String, f: String, orig: String): List<String> {
+            val out = ArrayList<String>()
+            fun rep(rx: String, new: String) { Regex(rx, RegexOption.IGNORE_CASE).find(prev)?.let { m -> out += prev.replaceRange(m.range, new) } }
+            Regex("^a (?:pri |při )?($N) ?(%|procent\\w*)$").find(f)?.let { m -> rep("$N ?(%|procent\\w*)", "${m.groupValues[1]} %") }
+            Regex("^a (?:z|ze) ($N)$").find(f)?.let { m -> rep("\\b(z|ze) $N", "z ${m.groupValues[1]}") }
+            Regex("^a (?:na |za )?($N) (let|roku|rok|mesic\\w*)$").find(f)?.let { m -> rep("\\b(na|za) $N (let|roku|rok|měsíc\\w*|mesic\\w*)", "na ${m.groupValues[1]} ${m.groupValues[2].replace("mesic", "měsíc")}") }
+            Regex("^a (krat|deleno|plus|minus|x|\\*) ($N)$").find(f)?.let { m -> Regex("(krát|krat|×|x|\\*|děleno|deleno|/|plus|\\+|minus|−|-)\\s*($N)", RegexOption.IGNORE_CASE).findAll(prev).lastOrNull()?.let { mm ->
+                out += prev.replaceRange(mm.groups[2]!!.range, m.groupValues[2]) } }
+            Regex("^a do (.+)$").find(f)?.let { _ -> Regex("\\bdo (.+)$", RegexOption.IGNORE_CASE).find(prev)?.let { mm -> out += prev.substring(0, mm.range.first) + orig.trim().removePrefix("a ").removePrefix("A ").trimEnd('?', '!', '.') } }
+            Regex("^a ($N)(?: ?([a-z]{1,4}))?$").find(f)?.let { m -> Regex("($N)(\\s*[a-zA-Zčšžřůúýáíéěňťď]{1,4}\\b)?").find(prev)?.let { mm ->
+                out += prev.replaceRange(mm.range, m.groupValues[1] + (if (m.groupValues[2].isNotEmpty()) " " + m.groupValues[2] else mm.groupValues[2])) } }
+            return out.distinct().filter { it != prev }
+        }
+        override fun answer(t: Turn): Answer? {
+            val prev = t.prev ?: return null
+            if (t.text.length > 40) return null
+            val f = cz.axiom.vega.base.Text.query(t.text)
+            if (!f.startsWith("a ")) return null
+            if (calc(prev, t) == null) return null   // předchozí otázka nebyla výpočet → nic nedomýšlet
+            for (q in swap(prev, f, t.text)) calc(q, t)?.let { r -> return Answer(r.text, name, r.source, "krátká otázka navazuje na předchozí výpočet: „$q“") }
+            return null
+        }
+    }
+
     /** Výtah bez modelu (TextDigest): příloha + „shrň“, „Shrň mi tohle: …“, „shrň to“ po vloženém textu, samotný vložený článek. */
     private val digest = object : Skill {
         override val name = "výtah"
@@ -454,8 +486,8 @@ object Mind {
         }
     }
 
-    /** Pořadí je jediné a popsané: vysvětlení (jen na „proč?“ po odpovědi jádra), výpis v měně (kombinace výpis + kurz, K6), výpis (jen s tabulkou z této konverzace), export výpisu (akce, vykoná aplikace), paměť (vlastní údaj má přednost), navazující otázka (jen s předchozí zprávou), důkazy (≥ 2 doklady), samoúprava a rozšíření (akce, jen s GitHubem / v projektu), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), výpočet v měně (K6: součet + kurz), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), kurz ČNB (jen se zdrojem kurzů, před kalkulačkou), součin, bod zvratu, tarif, uložení odpovědi jako dokumentu a export výsledku (před routerem), pak výpočty, pak malé řeči (jen bez modelu), nakonec router záměrů (jen s kontextem routeru) – i rozhovor s modelem je jeho záměr. */
-    val skills: List<Skill> = listOf(explain, statementInCurrency, resultInCurrency, statement, export, memory, ageFromMemory, followUp, evidence, selfUpdate, extension, phone, digest, calcInCurrency, rate, product, breakEven, tariff, document, resultExport, news, quick, smallTalk, router)
+    /** Pořadí je jediné a popsané: vysvětlení (jen na „proč?“ po odpovědi jádra), výpis v měně (kombinace výpis + kurz, K6), výpis (jen s tabulkou z této konverzace), export výpisu (akce, vykoná aplikace), paměť (vlastní údaj má přednost), navazující otázka a navazující výpočet (jen s předchozí zprávou), důkazy (≥ 2 doklady), samoúprava a rozšíření (akce, jen s GitHubem / v projektu), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), výpočet v měně (K6: součet + kurz), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), kurz ČNB (jen se zdrojem kurzů, před kalkulačkou), součin, bod zvratu, tarif, uložení odpovědi jako dokumentu a export výsledku (před routerem), pak výpočty, pak malé řeči (jen bez modelu), nakonec router záměrů (jen s kontextem routeru) – i rozhovor s modelem je jeho záměr. */
+    val skills: List<Skill> = listOf(explain, statementInCurrency, resultInCurrency, statement, export, memory, ageFromMemory, followUp, followUpCalc, evidence, selfUpdate, extension, phone, digest, calcInCurrency, rate, product, breakEven, tariff, document, resultExport, news, quick, smallTalk, router)
 
     /** [only] = jen vybrané dovednosti (před routerem běží jen „navazující otázka“, ať se nemění směrování ostatních zpráv). */
     /** [onError] = pád dovednosti (K5): obrat pokračuje další dovedností, ale pád se ohlásí (deník), neztratí se. */
