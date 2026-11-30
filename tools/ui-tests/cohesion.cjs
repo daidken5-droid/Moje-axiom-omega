@@ -27,7 +27,10 @@ const coreCalls = ops.filter(l => /Mind\.decide\(/.test(l)).length;
 const journalCopies = ops.filter(l => /selftune\.routed\("jádro/.test(l)).length;
 // 30. 11. noc: čtení částky „1 250,00 Kč“ (pevné / úzké mezery) v dovednostech jádra jen přes společnou funkci (MindMoney.kc)
 const mindSrc = fs.readdirSync(path.join(root, 'vegacore/src/main/kotlin/cz/axiom/vega/mind')).map(f => fs.readFileSync(path.join(root, 'vegacore/src/main/kotlin/cz/axiom/vega/mind', f), 'utf8')).join('\n');
-const amountCopies = (mindSrc.match(/u00A0\\\\u202F/g) || []).length;
+// 30. 11. noc (kolo soudržnosti): hlídá celé vegacore, ne jen dovednosti jádra – kopie se objevila v Statement.kt (dva měsíce v otázce)
+const ktWalk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? ktWalk(path.join(d, e.name)) : e.name.endsWith('.kt') ? [fs.readFileSync(path.join(d, e.name), 'utf8')] : []);
+const coreSrc = ktWalk(path.join(root, 'vegacore/src/main/kotlin')).join('\n');
+const amountCopies = (coreSrc.match(/u00A0.{0,4}u202F/g) || []).length;
 // zpomalit nástroje: nový ToolDef jen s odůvodněním v PLAN-DEN.md
 const tools = (fs.readFileSync(path.join(root, 'vegacore/src/main/kotlin/cz/axiom/vega/core/Tools.kt'), 'utf8').match(/ToolDef\("/g) || []).length;
 const BUDGET = { duplicateActions: 2, airgapSwitches: 1, foldCopies: 0, decisionPoints: 0, coreCalls: 2, journalCopies: 1, amountCopies: 1, tools: 18 }; // 29. 11. – jen dolů
@@ -38,5 +41,5 @@ assert.ok(foldCopies <= BUDGET.foldCopies, `přibyla ruční kopie normalizace t
 assert.ok(decisionPoints <= BUDGET.decisionPoints, `přibylo rozhodovací místo v Ops mimo jádro (${decisionPoints} > ${BUDGET.decisionPoints}) – patří do jádra (SOUDRZNOST.md K3)`);
 assert.ok(coreCalls <= BUDGET.coreCalls, `přibylo volání jádra v Ops (${coreCalls} > ${BUDGET.coreCalls}) – rozšiř kontext obratu jednoho volání (SOUDRZNOST.md K4)`);
 assert.ok(journalCopies <= BUDGET.journalCopies, `přibyla ruční kopie zápisu rozhodnutí do deníku (${journalCopies} > ${BUDGET.journalCopies}) – použij Ops.coreDone`);
-assert.ok(amountCopies <= BUDGET.amountCopies, `přibyla ruční kopie čtení částky v jádře (${amountCopies} > ${BUDGET.amountCopies}) – použij společnou funkci v MindMoney.kt`);
+assert.ok(amountCopies <= BUDGET.amountCopies, `přibyla ruční kopie čtení částky v jádře (${amountCopies} > ${BUDGET.amountCopies}) – použij společnou funkci CzNum.kc / CzNum.boldKc`);
 assert.ok(tools <= BUDGET.tools, `přibyl nástroj (${tools} > ${BUDGET.tools}) – nové nástroje zpomalit, odůvodni v PLAN-DEN.md`);

@@ -384,9 +384,8 @@ object Statement {
         if (named.size >= 2) {
             val one = named.map { m -> m to spendQuery(t, MONTH_RX.foldIndexed(q) { i, acc, rx -> if (i == m) acc else rx.replace(acc, " ") }) }
             if (one.any { it.second == null }) return null
-            fun amount(s: String) = Regex("\\*\\*([−\\-]?[\\d\\s\u00A0\u202F]+(?:,\\d+)?) Kč\\*\\*").find(s)?.groupValues?.get(1)?.replace(Regex("[\\s\u00A0\u202F]"), "")?.replace('−', '-')?.replace(',', '.')?.toDoubleOrNull()
             val parts = one.map { (_, s) -> s!!.lines().first() }
-            val am = one.map { amount(it.second!!) }
+            val am = one.map { CzNum.boldKc(it.second!!) }
             val diff = if (am.size == 2 && am.all { it != null } && Regex("o kolik|rozdil|\\bnez\\b|oproti|srovn|porovn").containsMatchIn(q)) {
                 val (a0, a1) = kotlin.math.abs(am[0]!!) to kotlin.math.abs(am[1]!!)
                 val (m0, m1) = MONTH_NAMES[named[0]] to MONTH_NAMES[named[1]]
@@ -406,7 +405,8 @@ object Statement {
         // „o víkendu“ / „ve všední dny“ → jen pohyby ze sobot a nedělí / z pondělí až pátku (dřív se ignorovalo – celé období)
         val weekend: Boolean? = when { Regex(WEEKEND).containsMatchIn(q) -> true; Regex(WEEKDAYS).containsMatchIn(q) -> false; else -> null }
         fun isWeekend(d: String) = runCatching { java.time.LocalDate.parse(d).dayOfWeek.value >= 6 }.getOrNull()
-        val tt = t.copy(rows = t.rows.filter { r -> (ym == null || r.getOrNull(0)?.startsWith(ym) == true) && (weekend == null || isWeekend(r.getOrElse(0) { "" }) == weekend) })
+        // bez filtru PŮVODNÍ tabulka – kopie by minula cache kategorií (SpendPerfTest)
+        val tt = if (ym == null && weekend == null) t else t.copy(rows = t.rows.filter { r -> (ym == null || r.getOrNull(0)?.startsWith(ym) == true) && (weekend == null || isWeekend(r.getOrElse(0) { "" }) == weekend) })
         val per = (if (ym == null) "" else " za ${label(ym)}") + when (weekend) { true -> " o víkendu"; false -> " ve všední dny"; null -> "" }
         if ((ym != null || weekend != null) && tt.rows.isEmpty()) return "Ve výpisu nejsou žádné pohyby$per." + (if (ym != null) " Výpis má: ${months.joinToString(", ") { label(it) }.ifEmpty { "–" }}." else "")
         fun plat(n: Int) = cz.axiom.vega.base.Text.plural(n, "platba", "platby", "plateb")

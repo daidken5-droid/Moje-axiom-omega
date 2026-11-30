@@ -16,13 +16,10 @@ import cz.axiom.vega.mind.Mind.Turn
  * Rozděleno z Mind.kt 30. 11. (504 řádků, 25 dovedností); pořadí a rozhodování zůstávají jen v Mind.skills / Mind.decide. */
 
 
-/* Společné čtení částek pro dovednosti s penězi (30. 11. noc: dřív 8 ručních kopií regexů a parsování – západka cohesion.cjs). */
-private const val NUM_SP = "\\s\\u00A0\\u202F"  // mezery v tisících: běžná, pevná, úzká
-private val BOLD_KC = Regex("\\*\\*([−-]?\\d[\\d$NUM_SP]*(?:,\\d+)?) Kč\\*\\*")
-private val PLAIN_KC = Regex("([−-]?\\d[\\d$NUM_SP]*(?:,\\d+)?) Kč")
-private val SPACES = Regex("[$NUM_SP]")
-/** „−1 250,00“ → -1250.0 (pevné i úzké mezery, typografické minus). */
-private fun kcValue(s: String): Double? = cz.axiom.vega.core.CzNum.parse(s.replace('−', '-').replace(SPACES, ""), false)
+/* Společné čtení částek pro dovednosti s penězi – jediné místo je CzNum (core), sdílí ho i výpis (západka cohesion.cjs). */
+private val BOLD_KC = cz.axiom.vega.core.CzNum.BOLD_KC
+private val PLAIN_KC = cz.axiom.vega.core.CzNum.PLAIN_KC
+private fun kcValue(s: String): Double? = cz.axiom.vega.core.CzNum.kc(s)
 private fun money(v: Double): String = (Math.round(v * 100) / 100.0).let { r -> cz.axiom.vega.core.CzNum.format(r, if (r % 1.0 == 0.0) 0 else 2) + " Kč" }
 private fun income(tb: cz.axiom.vega.core.Value.Table, amountCol: Int): Double =
     tb.rows.mapNotNull { r -> r.getOrNull(amountCol)?.let { cz.axiom.vega.core.CzNum.parse(it, false) } }.filter { it > 0 }.sum()

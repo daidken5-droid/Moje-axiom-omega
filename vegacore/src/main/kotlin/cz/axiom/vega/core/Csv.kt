@@ -91,6 +91,15 @@ object Csv {
 
 /** Čísla a data v českém zápisu. */
 object CzNum {
+    /* Čtení částky „−1 250,00 Kč“ z textu odpovědi (mezery v tisících: běžná, pevná, úzká) – JEDINÉ místo pro jádro i výpis (západka cohesion.cjs). */
+    private const val NUM_SP = "\\s\\u00A0\\u202F"
+    val BOLD_KC = Regex("\\*\\*([−-]?\\d[\\d$NUM_SP]*(?:,\\d+)?) Kč\\*\\*")
+    val PLAIN_KC = Regex("([−-]?\\d[\\d$NUM_SP]*(?:,\\d+)?) Kč")
+    private val SPACES = Regex("[$NUM_SP]")
+    /** „−1 250,00“ → -1250.0 (pevné i úzké mezery, typografické minus). */
+    fun kc(s: String): Double? = parse(s.replace('−', '-').replace(SPACES, ""), false)
+    /** První tučná částka „**−1 250,00 Kč**“ v odpovědi → číslo. */
+    fun boldKc(text: String): Double? = BOLD_KC.find(text)?.groupValues?.get(1)?.let(::kc)
     private val NUM_CHARS = Regex("[0-9.,]+")
     private val currency = Regex("(?iu)\\s*(kč|czk|eur|€|usd|\\$)\\s*")
 
