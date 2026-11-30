@@ -111,4 +111,4 @@ Rozhodovací místa v Ops 2 → 1.
 
 ### 30. 11. – struktura jádra
 `Mind.kt` (102 ř.) drží jen kostru: obrat, rozhodnutí, akce, zdroje, jediné pořadí dovedností a `decide`. Dovednosti po oblastech hlavních cest:
-`MindMoney.kt` (peníze a výpočty), `MindDocs.kt` (moje dokumenty), `MindTalk.kt` (rozhovor, kontext, router). Dřív 504 řádků v jednom souboru.
+soubory MindMoney.kt (peníze a výpočty), MindDocs.kt (moje dokumenty) a MindTalk.kt (rozhovor, kontext, router). Dřív 504 řádků v jednom souboru.
