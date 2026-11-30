@@ -23,7 +23,7 @@ class MindTest {
         listOf("napiš mi e-mail šéfovi", "co je CV", "Operation Prato").forEach { assertEquals(Mind.Pass, Mind.decide(Mind.Turn(it, now)), it) }
     }
 
-    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("vysvětlení", "výpis v měně", "výsledek v měně", "výpis", "export", "paměť", "věk z paměti", "navazující otázka", "navazující výpočet", "důkazy", "samoúprava", "rozšíření", "telefon", "výtah", "výpočet v měně", "kurz", "součin", "bod zvratu", "tarif", "dokument", "export výsledku", "přehled zpráv", "rychlé výpočty", "malé řeči", "záměr"), Mind.skills.map { it.name })
+    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("vysvětlení", "výpis v měně", "výsledek v měně", "výpis s výpočtem", "výpis", "export", "paměť", "věk z paměti", "navazující otázka", "navazující výpočet", "důkazy", "samoúprava", "rozšíření", "telefon", "výtah", "výpočet v měně", "kurz", "součin", "bod zvratu", "tarif", "dokument", "export výsledku", "přehled zpráv", "rychlé výpočty", "malé řeči", "záměr"), Mind.skills.map { it.name })
 
     /** K3: malé řeči jen bez modelu – s modelem „ahoj“ patří rozhovoru s modelem. */
     @Test fun smallTalkOnlyWithoutModel() {
@@ -368,5 +368,17 @@ class MindTest {
         val cnb = cz.axiom.vega.calc.CnbRates.parse("27.11.2026 #230\nzemě|měna|množství|kód|kurz\nEMU|euro|1|EUR|25,000\nUSA|dolar|1|USD|20,000\n")
         val a = assertIs<Mind.Answer>(Mind.decide(Mind.Turn("a v dolarech?", now, prev = "100 eur na koruny", rates = { cnb })))
         assertTrue(a.text.replace('\u00A0', ' ').startsWith("100 EUR = 125 USD"), a.text)
+    }
+
+    /** K6 – výpis + výpočet: „kolik procent z příjmů jsem utratil za jídlo“ vracelo PŘÍJMY (tichá chybná odpověď), „za den v průměru“ / „za rok“ jen součet. */
+    @Test fun statementWithCalculation() {
+        val tb = cz.axiom.vega.core.Value.Table(listOf("Datum", "Částka", "Popis"), listOf(listOf("2026-11-01", "-250,00", "Albert Praha"), listOf("2026-11-03", "-1 000,00", "Lidl"),
+            listOf("2026-11-10", "-300,00", "Shell"), listOf("2026-11-05", "30 000,00", "Výplata")))
+        fun a(q: String) = assertIs<Mind.Answer>(Mind.decide(Mind.Turn(q, now, table = tb))).also { assertEquals("výpis s výpočtem", it.skill, q) }.text.replace('\u00A0', ' ')
+        assertTrue(a("kolik procent z příjmů jsem utratil za jídlo").contains("4,17 % příjmů"))
+        assertTrue(a("kolik jsem utratil za jídlo za den v průměru").contains("125 Kč za den"))
+        assertTrue(a("kolik jsem utratil za jídlo za rok, když to tak půjde dál").contains("45 625 Kč za rok"))
+        // bez úpravy dotazu zůstává obyčejný výpis
+        assertEquals("výpis", (Mind.decide(Mind.Turn("kolik jsem utratil za jídlo", now, table = tb)) as Mind.Answer).skill)
     }
 }

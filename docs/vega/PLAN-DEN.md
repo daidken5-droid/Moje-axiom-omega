@@ -601,4 +601,4 @@ Telefon: **NEOVĚŘENO** – nic z dneška neprošlo telefonem. Scénáře přip
 „ukaž ranní přehled“ se sítí a ranní přehled zítra v 05:30 (pojistná úloha nesmí běžet dokola).
 
 Návrhy (soudržnost) místo funkcí: (1) kandidát z ranního přehledu – položka s relativním odkazem vypadne, opravit jen u skutečného zdroje;
-(2) zbylé Pass ze sondy (čas v jiném městě, °C → °F, galon) jen pokud se ukážou v hlavní cestě; (3) K6 – další kombinace podle sond (výpis + výpočet).
+(2) zbylé Pass ze sondy (čas v jiném městě, °C → °F, galon) jen pokud se ukážou v hlavní cestě; (3) K6 – výpis + výpočet hotovo v noci (procento z příjmů, průměr na den, přepočet na rok); další kombinace podle sond.

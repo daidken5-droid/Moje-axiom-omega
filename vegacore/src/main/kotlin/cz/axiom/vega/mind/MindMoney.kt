@@ -215,3 +215,33 @@ internal val followUpCalc = object : Skill {
         return null
     }
 }
+
+/** K6 – výpis + výpočet: „kolik procent z příjmů jsem utratil za jídlo“, „… za den v průměru“, „… za rok, když to tak půjde dál“.
+ *  Dovednost „výpis“ spočítá útraty, tady se dopočítá to, na co se otázka opravdu ptá (dřív procenta vracela PŘÍJMY a průměr / rok jen součet). */
+internal val statementCalc = object : Skill {
+    override val name = "výpis s výpočtem"
+    private val pct = Regex("(kolik )?(procent|%)( z| ze)? (prijm|vyplat|mzd)\\w*")
+    private val perDay = Regex("(za den|na den|denne)( v prumeru)?|v prumeru( za den| na den)?|prumerne( za den| denne)?")
+    private val perYear = Regex("za rok|rocne|na rok")
+    override fun answer(t: Turn): Answer? {
+        val tb = t.table ?: return null
+        val q = cz.axiom.vega.base.Text.query(t.text)
+        val kind = when { pct.containsMatchIn(q) -> "pct"; perDay.containsMatchIn(q) -> "day"; perYear.containsMatchIn(q) && Regex("pujde dal|stejnym tempem|takhle|tak dal|odhad").containsMatchIn(q) -> "year"; else -> return null }
+        // dotaz na útratu bez úpravy („kolik jsem utratil za jídlo“) → dovednost „výpis“
+        val core = q.replace(pct, "kolik jsem utratil").replace(perDay, " ").replace(Regex(",? ?kdyz to tak pujde dal|stejnym tempem|za rok|rocne|na rok|takhle"), " ").replace(Regex("\\s+"), " ").trim()
+        val base = statement.answer(t.copy(text = if (core.contains("utrat")) core else "kolik jsem utratil $core", prev = null)) as? Answer ?: return null
+        val m = Regex("\\*\\*([−-]?\\d[\\d \\u00A0\\u202F]*(?:,\\d+)?) Kč\\*\\*").find(base.text) ?: return null
+        val spent = kotlin.math.abs(cz.axiom.vega.core.CzNum.parse(m.groupValues[1].replace('−', '-').replace(Regex("[\\s\\u00A0\\u202F]"), ""), false) ?: return null)
+        val ai = tb.headers.indexOfFirst { cz.axiom.vega.base.Text.query(it).startsWith("castk") }.takeIf { it >= 0 } ?: return null
+        fun money(v: Double) = cz.axiom.vega.core.CzNum.format(Math.round(v * 100) / 100.0, if ((Math.round(v * 100) / 100.0) % 1.0 == 0.0) 0 else 2) + " Kč"
+        val dates = tb.rows.mapNotNull { r -> r.getOrNull(0)?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() } }
+        val days = if (dates.size >= 2) java.time.temporal.ChronoUnit.DAYS.between(dates.min(), dates.max()) + 1 else 0L
+        val extra = when (kind) {
+            "pct" -> { val inc = tb.rows.mapNotNull { r -> r.getOrNull(ai)?.let { cz.axiom.vega.core.CzNum.parse(it, false) } }.filter { it > 0 }.sum()
+                if (inc <= 0) return Answer(base.text + "\nVe výpisu nejsou příjmy, procento z příjmů spočítat nejde.", name, Source.VYPIS, "kombinace: výpis bez příjmů")
+                "To je **${cz.axiom.vega.core.CzNum.format(spent / inc * 100, 2)} % příjmů** (${money(spent)} z ${money(inc)})." }
+            "day" -> { if (days <= 0) return null; "To je v průměru **${money(spent / days)} za den** ($days dní výpisu, ${dates.min()} – ${dates.max()})." }
+            else -> { if (days <= 0) return null; "Při stejném tempu asi **${money(spent / days * 365)} za rok** (odhad z $days dní výpisu – jen přepočet, ne předpověď)." } }
+        return Answer(base.text + "\n" + extra, name, Source.VYPIS, "kombinace dovedností: výpis spočítal útraty, výpočet z nich ${when (kind) { "pct" -> "procento z příjmů"; "day" -> "průměr na den"; else -> "přepočet na rok" }}")
+    }
+}
