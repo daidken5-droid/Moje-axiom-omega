@@ -566,3 +566,5 @@ spojení (Sparta × Slavia, Praha × Brno). **Nález:** data „30 Nov 2026 06:1
 vracela null → zpráva tiše vypadla z přehledu. Opraveno v `News.date` (zkratky pásem, jen datum = poledne místního času).
 Sonda parseru RSS/Atom (12:17): entity, Atom `<link href>`, `guid` místo odkazu v pořádku. **Nález:** odkazy nesly `fbclid`, `gclid`, `mc_cid`…
 (maže se jen `utm_`) → opraveno v `News.untrack`. Kandidát: položka s relativním odkazem („/clanek/1“) vypadne – doplnit z `<channel><link>` jen pokud se objeví u skutečného zdroje.
+Sonda výtahu bez modelu (13:17): **nález** – do vět přehledu se dostávaly popisky a balast perexu („Foto: ČTK…“, „Čtěte také:“, „| Reklama“, „Více informací
+najdete v článku“, „Sledujte nás na Facebooku“) a datum se trhalo („od 1., 2027“). Opraveno v `News.extract` / `News.sentences`.

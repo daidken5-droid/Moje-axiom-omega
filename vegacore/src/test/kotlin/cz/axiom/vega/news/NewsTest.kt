@@ -295,4 +295,14 @@ class NewsDateCzechTest {
         kotlin.test.assertEquals("https://y.cz/c?id=5", News.untrack("https://y.cz/c?gclid=1&id=5&utm_medium=x&mc_cid=9&igshid=z&msclkid=q"))
         kotlin.test.assertEquals("https://y.cz/c?ref_id=7", News.untrack("https://y.cz/c?ref_id=7"))  // obsahové parametry zůstávají
     }
+
+    /** Rotace 30. 11.: výtah bez modelu nesmí brát popisky a balast perexu (Foto:, Čtěte také:, Reklama, Sledujte nás…) a nesmí trhat datum „30. 11. 2026“. */
+    @Test fun extractSkipsBoilerplateAndKeepsDates() {
+        val t0 = java.time.Instant.parse("2026-11-30T03:00:00Z")
+        val perex = "Čtěte také: Jak ušetřit na energiích. Ministr financí oznámil nové daně od 1. 1. 2027 pro všechny podniky. Foto: ČTK / Michal Krumphanzl. " +
+            "Sledujte nás na Facebooku. Více informací najdete v článku. Video: Novinky.cz | Reklama"
+        val topic = News.Topic(listOf(News.Item("ct24", "Nové daně", "https://x.cz/a", t0, perex)))
+        val got = News.extract(topic).map { it.first }
+        kotlin.test.assertEquals(listOf("Ministr financí oznámil nové daně od 1. 1. 2027 pro všechny podniky."), got)
+    }
 }

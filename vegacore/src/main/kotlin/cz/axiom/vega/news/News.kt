@@ -260,7 +260,7 @@ object News {
     fun extract(t: Topic): List<Pair<String, Item>> {
         val perSource = t.items.distinctBy { it.source }.map { item ->
             item to sentences(item.perex)
-                .filter { it.length in 25..400 && !it.endsWith("…") && !similarSentence(it, t.title) }.toList()
+                .filter { it.length in 25..400 && !it.endsWith("…") && !similarSentence(it, t.title) && !BOILER.containsMatchIn(Text.fold(it).lowercase()) }.toList()
         }
         val out = ArrayList<Pair<String, Item>>(); var chars = 0; var round = 0
         while (out.size < SENTENCES_PER_TOPIC && chars < 700 && perSource.any { it.second.size > round }) {
@@ -273,11 +273,15 @@ object News {
         }
         return out
     }
-    /** Věty perexu; úlomek začínající malým písmenem patří k předchozí větě („10. července“, „tzv. vklady“, „a.s. uložila“). */
+    /** Popisky a balast perexu, které do výtahu nepatří (30. 11.: „Foto: ČTK…“, „Čtěte také:“, „| Reklama“, „Sledujte nás…“ se dostávaly do přehledu). */
+    private val BOILER = Regex("^(foto|video|audio|zdroj|autor|ilustracni foto|reklama|galerie|souvisejici|ctete (take|vice)|prectete si|sledujte nas|vice (informaci|se dozvite|o tom))\\b|\\| ?reklama|vice informaci najdete|clanek pokracuje|sledujte nas na")
+    /** Věty perexu; úlomek začínající malým písmenem patří k předchozí větě („10. července“, „tzv. vklady“, „a.s. uložila“),
+     *  číslice po „N.“ také („1. 1. 2027“, „30. 11.“ – 30. 11.: datum se trhalo na „od 1., 2027“). */
     internal fun sentences(perex: String): List<String> {
         val out = ArrayList<String>()
         Regex("[^.!?…]+[.!?…]+[\"“”»)]*|[^.!?…]+$").findAll(perex).map { it.value.trim() }.filter { it.isNotEmpty() }.forEach { p ->
-            if (out.isNotEmpty() && p.first().isLowerCase()) out[out.size - 1] = out.last() + " " + p else out += p
+            val glue = out.isNotEmpty() && (p.first().isLowerCase() || (p.first().isDigit() && Regex("(^|\\s)\\d{1,2}\\.$").containsMatchIn(out.last())))
+            if (glue) out[out.size - 1] = out.last() + " " + p else out += p
         }
         return out
     }
