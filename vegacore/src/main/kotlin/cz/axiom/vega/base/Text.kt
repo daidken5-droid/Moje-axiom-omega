@@ -42,4 +42,36 @@ object Text {
 
     /** Slova (písmena a číslice) delší než [min] znaků, malými písmeny. */
     fun words(s: String, min: Int = 3): List<String> = Regex("[\\p{L}\\p{Nd}]+").findAll(s.lowercase()).map { it.value }.filter { it.length >= min }.toList()
+
+    private val NUM_WORDS: Map<String, Int> = mapOf(
+        "nula" to 0, "jedna" to 1, "jeden" to 1, "jedno" to 1, "dva" to 2, "dve" to 2, "dvema" to 2, "dvou" to 2, "tri" to 3, "tremi" to 3, "trech" to 3,
+        "ctyri" to 4, "ctyrmi" to 4, "ctyrech" to 4, "pet" to 5, "peti" to 5, "sest" to 6, "sesti" to 6, "sedm" to 7, "sedmi" to 7, "osm" to 8, "osmi" to 8,
+        "devet" to 9, "deviti" to 9, "deset" to 10, "deseti" to 10, "jedenact" to 11, "dvanact" to 12, "trinact" to 13, "ctrnact" to 14, "patnact" to 15,
+        "sestnact" to 16, "sedmnact" to 17, "osmnact" to 18, "devatenact" to 19, "dvacet" to 20, "tricet" to 30, "ctyricet" to 40, "padesat" to 50,
+        "sedesat" to 60, "sedmdesat" to 70, "osmdesat" to 80, "devadesat" to 90, "sto" to 100, "sta" to -100, "ste" to -100, "set" to -100,
+        "tisic" to -1000, "tisice" to -1000, "tisicu" to -1000, "tisici" to -1000)
+
+    /**
+     * Čísla slovy na číslice (30. 11., návrh soudržnosti ze sondy): „dvanáct krát dvanáct“ → „12 krát 12“, „tři sta“ → „300“,
+     * „dvacet pět“ → „25“, „sto děleno čtyřmi“ → „100 děleno 4“. Jeden společný převod pro kalkulačku – ne nová dovednost; ostatní slova beze změny.
+     */
+    fun numberWords(raw: String): String {
+        val words = Regex("\\p{L}+").findAll(raw).toList()
+        if (words.isEmpty()) return raw
+        val out = StringBuilder(); var pos = 0; var i = 0
+        while (i < words.size) {
+            if (fold(words[i].value).lowercase() !in NUM_WORDS) { i++; continue }
+            var j = i; var total = 0L; var cur = 0L
+            while (j < words.size) {
+                val v = NUM_WORDS[fold(words[j].value).lowercase()] ?: break
+                if (j > i && raw.substring(words[j - 1].range.last + 1, words[j].range.first).isNotBlank()) break  // jen slova oddělená mezerou
+                when { v == -100 -> cur = (if (cur == 0L) 1 else cur) * 100
+                    v == -1000 -> { total += (if (cur == 0L) 1 else cur) * 1000; cur = 0 }
+                    else -> cur += v }
+                j++
+            }
+            out.append(raw, pos, words[i].range.first).append(total + cur); pos = words[j - 1].range.last + 1; i = j
+        }
+        return out.append(raw.substring(pos)).toString()
+    }
 }

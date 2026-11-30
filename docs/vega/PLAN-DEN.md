@@ -551,4 +551,4 @@ CI ráno: #367 zelené (uzávěrka noci), Kotlin 570/0, UI 6/6.
 38 správně přesně, 0 chybně, 12 propuštěno dál (Pass → model / „nevím“). Opraveno: „20 dolarů je kolik korun“ (slovosled kurzu).
 Zbývající Pass (kandidáti, nové funkce jen když zacelí mezeru v hlavní cestě): čas v jiném městě, „17 % DPH z 1 000“ (jiná sazba),
 °C → °F, „kolikátý den v roce“, věk v roce X, galon → l, „25 eur plus 10 eur v korunách“, cena za kus × počet, čísla slovy („dvanáct krát dvanáct“,
-„sto děleno čtyřmi“, „polovina z tisíce“). Návrh (soudržnost): čísla slovy jako jeden společný převod před kalkulačkou (Text), ne nová dovednost.
+„sto děleno čtyřmi“, „polovina z tisíce“). Čísla slovy: hotovo v 06:47 jako jeden převod `Text.numberWords` před stávající kalkulačkou (ne nová dovednost).

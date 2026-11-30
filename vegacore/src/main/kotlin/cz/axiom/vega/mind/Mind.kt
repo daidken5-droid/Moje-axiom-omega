@@ -90,7 +90,8 @@ object Mind {
     private val quick = object : Skill {
         override val name = "rychlé výpočty"
         override fun answer(t: Turn): Answer? {
-            val a = Quick.answer(t.text, t.now) ?: return null
+            // čísla slovy („dvanáct krát dvanáct“) jen jako záloha: stejná kalkulačka nad převedeným textem
+            val a = Quick.answer(t.text, t.now) ?: cz.axiom.vega.base.Text.numberWords(t.text).takeIf { it != t.text }?.let { Quick.answer(it, t.now) } ?: return null
             val text = Quick.withNote(a)
             val src = when { a.contains(NameDays.SOURCE) || a.contains("den volna") || a.contains("státní svátek") -> Source.KALENDAR
                 text.contains("náhodně v telefonu") -> Source.NAHODA; else -> Source.VYPOCET }

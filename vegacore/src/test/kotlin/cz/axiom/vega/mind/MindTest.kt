@@ -241,4 +241,15 @@ class MindTest {
         for ((q, want) in listOf("20 dolarů je kolik korun" to "20 USD = 400 CZK", "50 eur to je kolik v korunách?" to "50 EUR = 1 250 CZK", "10 eur dělá kolik Kč" to "10 EUR = 250 CZK"))
             assertTrue((Mind.decide(Mind.Turn(q, now, rates = { cnb })) as? Mind.Answer)?.text?.replace('\u00A0', ' ')?.startsWith(want) == true, q)
     }
+
+    /** Sonda 30. 11.: čísla slovy – jeden společný převod (Text.numberWords) před stávající kalkulačkou, žádná nová dovednost. */
+    @Test fun numberWordsGoThroughTheSameCalculator() {
+        for ((q, want) in listOf("dvanáct krát dvanáct" to "144", "sto děleno čtyřmi" to "25", "kolik je polovina z tisíce" to "500", "dvacet pět plus pět" to "30", "kolik je tři sta mínus padesát" to "250"))
+            assertTrue((Mind.decide(Mind.Turn(q, now, noModel = true)) as? Mind.Answer)?.let { it.skill == "rychlé výpočty" && it.text.contains(want) } == true,
+                "$q → ${(Mind.decide(Mind.Turn(q, now, noModel = true)) as? Mind.Answer)?.text}")
+        // běžná věta se slovem „jedna“ / „sto“ není výpočet
+        for (q in listOf("jedna paní mi řekla, že to nejde", "sto let samoty je dobrá kniha"))
+            assertTrue((Mind.decide(Mind.Turn(q, now)) as? Mind.Answer)?.skill != "rychlé výpočty", q)
+        assertEquals("12 krát 12", cz.axiom.vega.base.Text.numberWords("dvanáct krát dvanáct"))
+    }
 }
