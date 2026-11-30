@@ -403,4 +403,11 @@ class MindTest {
         val b = assertIs<Mind.Answer>(Mind.decide(Mind.Turn("kolik procent z příjmů jsem utratil za jídlo", now, table = tb)))
         assertTrue(b.text.replace('\u00A0', ' ').replace('\u202F', ' ').contains("5,50 % příjmů"), b.text)
     }
+    /** Noc 1. 12.: „kolik mi zbylo po zaplacení nájmu“ bez nájmu ve výpisu odpovědělo celkovým saldem („Ušetřil jsi …“) – jako by to byla odpověď. */
+    @Test fun remainderWithoutSuchPaymentSaysSo() {
+        val tb = cz.axiom.vega.core.Value.Table(listOf("Datum", "Částka", "Popis"), listOf(listOf("2026-11-03", "-1 000,00", "Lidl"), listOf("2026-11-05", "30 000,00", "Výplata")))
+        val a = assertIs<Mind.Answer>(Mind.decide(Mind.Turn("kolik mi zbylo po zaplacení nájmu", now, table = tb)))
+        assertTrue(a.text.contains("nenašel") && !a.text.contains("Ušetřil"), a.text)
+        assertEquals("výpis s výpočtem", a.skill)
+    }
 }
