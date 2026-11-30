@@ -976,6 +976,8 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
         }
         val intent = Router.route(text, Router.Ctx(msgAtt.isNotEmpty(), lastAttachment()?.name, ws != null, lastRunIn(chatId) != null, procedures, msgAtt.size, learned = tuning.active()))
         note { selftune.routed(SelfTune.area(intent)) }
+        // K5: i rozhodnutí routeru má původ pro „proč?“ (rozhovor si zapíše jádro / model sám)
+        if (intent !is Router.Intent.Talk) rememberDecision(chatId, SelfTune.area(intent), cz.axiom.vega.mind.Mind.Source.ZAMER, "žádná dovednost jádra zprávu nevyřídila, tak ji router poslal nástroji")
         if (followUp != null) retune()
         when (intent) {
             is Router.Intent.Remember -> rememberCmd(chatId, intent, ws)

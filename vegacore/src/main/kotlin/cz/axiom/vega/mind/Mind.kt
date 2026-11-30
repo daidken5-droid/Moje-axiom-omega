@@ -48,7 +48,7 @@ object Mind {
     class Attachment(val name: String, val text: () -> String?)
 
     /** Odkud odpověď pochází – uživatel i deník vidí, proč VEGA odpověděla zrovna takhle. */
-    enum class Source(val label: String) { VYPOCET("výpočet"), KALENDAR("kalendář"), NAHODA("náhoda"), RADA("rada – akce mimo VEGA"), MALE_RECI("malé řeči a otázky na VEGA"), VYTAH("výtah z textu"), PAMET("paměť – uložený údaj"), VYPIS("výpis z banky"), VYSVETLENI("vysvětlení předchozí odpovědi"), KURZ("kurz ČNB"), EXPORT("export tabulky do souboru"), KALKULACE("kalkulace uložená v této práci"), MODEL("jazykový model – volná odpověď"), APLIKACE("úprava aplikace VEGA"), DUKAZY("hodnocení doložení z tvých dokladů") }
+    enum class Source(val label: String) { VYPOCET("výpočet"), KALENDAR("kalendář"), NAHODA("náhoda"), RADA("rada – akce mimo VEGA"), MALE_RECI("malé řeči a otázky na VEGA"), VYTAH("výtah z textu"), PAMET("paměť – uložený údaj"), VYPIS("výpis z banky"), VYSVETLENI("vysvětlení předchozí odpovědi"), KURZ("kurz ČNB"), EXPORT("export tabulky do souboru"), KALKULACE("kalkulace uložená v této práci"), MODEL("jazykový model – volná odpověď"), APLIKACE("úprava aplikace VEGA"), DUKAZY("hodnocení doložení z tvých dokladů"), ZAMER("záměr rozpoznaný routerem") }
 
     sealed interface Decision
     /** Odpověď bez modelu: [text] k zobrazení (i s poznámkou o původu), [skill] kdo odpověděl, [why] proč právě on. */
@@ -191,6 +191,8 @@ object Mind {
             val q = cz.axiom.vega.base.Text.query(t.text)
             if (!ask.matches(q)) return null
             // po odpovědi modelu poctivě: nic jsem nepočítala ani neověřila (dřív šlo „proč?“ znovu modelu a ten si důvod vymyslel)
+            if (l.source == Source.ZAMER) return Answer("Rozhodl router záměrů: podle slov tvé zprávy (bez jazykového modelu) poznal záměr „${l.skill}“ – ${l.why}. " +
+                "Samotnou práci pak udělal příslušný nástroj VEGA; když přitom použil model nebo web, uvádí to přímo ve své odpovědi.", name, Source.VYSVETLENI, "dotaz na původ předchozí akce")
             if (l.source == Source.MODEL) return Answer("Odpověděl jazykový model (${l.skill}) – ${l.why}. Vlastním kódem jsem nic nepočítala ani neověřila; " +
                 "model se může mýlit, u čísel, dat a faktů si to ověř (nebo se zeptej přesně – třeba výpočet spočítám sama).", name, Source.VYSVETLENI, "dotaz na původ předchozí odpovědi modelu")
             return Answer("Odpověděla dovednost „${l.skill}“ (zdroj: ${l.source.label}) – ${l.why}. Žádný jazykový model, nic se nedomýšlelo; " +

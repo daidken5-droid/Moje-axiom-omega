@@ -34,4 +34,13 @@ class OpsRunScopeTest {
         val same = h.say(a, "ulož výsledek do excelu")
         assertTrue("ve stejném chatu export jde: ${same.text}", same.card?.optString("type") == "file" || same.text.contains(".csv"))
     }
+
+    /** K5: „proč?“ i po akci, kterou rozpoznal router (hledání v souborech) – kdo rozhodl a proč; dřív bez původu (šlo do „nevím“ / modelu). */
+    @Test fun whyAfterRouterDecision() {
+        val h = OpsHarness(airgap = true)
+        val a = h.o.newChat()
+        h.say(a, "najdi v mých souborech smlouva")
+        val why = h.say(a, "proč?")
+        assertTrue("proč po hledání: ${why.text}", why.text.contains("router") && why.text.contains("záměr"))
+    }
 }
