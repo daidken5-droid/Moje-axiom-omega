@@ -12,7 +12,7 @@ class MindFuzzTest {
     private val now = java.time.ZonedDateTime.of(2026, 11, 30, 10, 0, 0, 0, java.time.ZoneId.of("Europe/Prague"))
     private val words = listOf("kolik", "je", "proč", "ulož", "do", "excelu", "v", "eurech", "a", "zítra", "cena", "250", "náklad", "fixní", "8000", "kusů",
         "roční", "tarif", "měsíčně", "2 400", "Kč", "vylepši", "se", ":", "pravdivé", "---", "\n---\n", "utratil", "za", "jídlo", "×", "17", "*", "%", "?", "!",
-        "shrň", "to", "kde", "bydlím", "jako", "rozšíření", "PDF", "Wordu", "tabulku", "na", "svatbu", "spletl", "jsem", "-", "‮", " ", "😀", "0", "-1", "1e999")
+        "shrň", "to", "kde", "bydlím", "dvanáct", "krát", "sto", "tisíc", "kWh", "po", "mi", "bude", "v roce", "2040", "a v eurech", "zprávy", "co je nového", "najdi", "dokumentech", "pusť", "hudbu", "jako", "rozšíření", "PDF", "Wordu", "tabulku", "na", "svatbu", "spletl", "jsem", "-", "‮", " ", "😀", "0", "-1", "1e999")
 
     @Test fun noSkillCrashesAndEveryDecisionIsExplained() {
         val rnd = kotlin.random.Random(30_11)
@@ -25,13 +25,15 @@ class MindFuzzTest {
                 2 -> words.random(rnd).repeat(rnd.nextInt(1, 400))
                 else -> List(rnd.nextInt(1, 5)) { words.random(rnd) }.joinToString("") }
             val t = Mind.Turn(text, now, noModel = rnd.nextBoolean(), airgap = rnd.nextBoolean(), prev = if (rnd.nextBoolean()) "kolik jsem utratil za jídlo?" else null,
-                recall = { null }, table = if (rnd.nextBoolean()) tb else null, last = Mind.Answer("", "rychlé výpočty", Mind.Source.VYPOCET, "test"),
+                recall = { q -> if (rnd.nextBoolean() && q.contains("kolik je mi")) "Podle paměti: „Je mi 36 let“." else null }, table = if (rnd.nextBoolean()) tb else null, last = Mind.Answer("", "rychlé výpočty", Mind.Source.VYPOCET, "test"),
                 rates = { if (rnd.nextBoolean()) cnb else null },
                 tariff = Mind.Saved(cz.axiom.vega.core.Econ.Tariff(2400.0, 250.0), 60_000L),
                 econ = Mind.Saved(cz.axiom.vega.core.Econ.Unit(250.0, 150.0, 8000.0), 60_000L, sameChat = true),
                 inProject = rnd.nextBoolean(), canSelfUpdate = rnd.nextBoolean(), resultIsTable = rnd.nextBoolean(),
                 evidence = if (rnd.nextBoolean()) listOf(cz.axiom.vega.core.Evidence.Doc("text 1", "A")) else null,
-                attachedDocs = if (rnd.nextBoolean()) 2 to { listOf(cz.axiom.vega.core.Evidence.Doc("a", "x"), cz.axiom.vega.core.Evidence.Doc("b", "y")) } else null)
+                attachedDocs = if (rnd.nextBoolean()) 2 to { listOf(cz.axiom.vega.core.Evidence.Doc("a", "x"), cz.axiom.vega.core.Evidence.Doc("b", "y")) } else null,
+                // 30. 11.: router je poslední dovednost jádra – fuzz i s jeho kontextem (přílohy, projekt, poslední výsledek)
+                routerCtx = if (rnd.nextBoolean()) cz.axiom.vega.core.Router.Ctx(rnd.nextBoolean(), if (rnd.nextBoolean()) "vypis.csv" else null, rnd.nextBoolean(), rnd.nextBoolean(), null) else null)
             for (s in Mind.skills) {
                 val t0 = System.nanoTime()
                 val d = runCatching { s.answer(t) }.onFailure { crashes += "${s.name}: ${it::class.simpleName} ${it.message?.take(80)} ← „${text.take(60)}“" }.getOrNull()
