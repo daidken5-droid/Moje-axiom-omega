@@ -234,16 +234,19 @@ internal val statementCalc = object : Skill {
     private val perYear = Regex("za rok|rocne|na rok")
     private val after = Regex("^kolik (mi |nam )?(zbylo|zbyde|zustalo|zustane) po (zaplaceni|odecteni|vydajich za|utrate za) (.+)$")
     // „kolik by to bylo za rok?“, „a za den?“ po otázce na útraty – navázat na předchozí otázku (sdílený kontext obratu)
-    private val follow = Regex("^(a |kolik by to bylo |kolik to je |kolik je to |to je kolik )(za rok|rocne|za den|na den|denne)$")
+    // „kolik je to procent z příjmů?“ – i procenta (dřív jen rok / den → procento se počítalo z celého výpisu, filtr předchozí otázky se ztratil)
+    private val follow = Regex("^(a |a kolik je to |kolik by to bylo |kolik to je |kolik je to |to je kolik )(za rok|rocne|za den|na den|denne|(kolik )?(procent|%)( z| ze)? (prijm|vyplat|mzd)\\w*)$")
     override fun answer(t: Turn): Answer? {
         val tb = t.table ?: return null
         var q = cz.axiom.vega.base.Text.query(t.text)
+        var prevCore: String? = null  // navazující otázka: útraty spočítá PŘEDCHOZÍ otázka beze změny (měsíc, víkend, vyloučení…)
         follow.find(q)?.let { m -> val p = t.prev?.let { cz.axiom.vega.base.Text.query(it) }?.takeIf { it.contains("utrat") } ?: return null
-            q = "$p ${if (m.groupValues[2].contains("rok") || m.groupValues[2] == "rocne") "za rok stejnym tempem" else "za den v prumeru"}" }
+            val w = m.groupValues[2]; prevCore = p
+            q = "$p ${when { pct.containsMatchIn(w) -> "procent z prijmu"; w.contains("rok") || w == "rocne" -> "za rok stejnym tempem"; else -> "za den v prumeru" }}" }
         after.find(q)?.let { m -> return remainder(t, tb, m.groupValues[4]) }
         val kind = when { pct.containsMatchIn(q) -> "pct"; perDay.containsMatchIn(q) -> "day"; perYear.containsMatchIn(q) && Regex("pujde dal|stejnym tempem|takhle|tak dal|odhad").containsMatchIn(q) -> "year"; else -> return null }
         // dotaz na útratu bez úpravy („kolik jsem utratil za jídlo“) → dovednost „výpis“
-        val core = q.replace(pct, "kolik jsem utratil").replace(perDay, " ").replace(Regex(",? ?kdyz to tak pujde dal|stejnym tempem|za rok|rocne|na rok|takhle"), " ").replace(Regex("\\s+"), " ").trim()
+        val core = prevCore ?: q.replace(pct, "kolik jsem utratil").replace(perDay, " ").replace(Regex(",? ?kdyz to tak pujde dal|stejnym tempem|za rok|rocne|na rok|takhle"), " ").replace(Regex("\\s+"), " ").trim()
         val base = statement.answer(t.copy(text = if (core.contains("utrat")) core else "kolik jsem utratil $core", prev = null)) as? Answer ?: return null
         val m = BOLD_KC.find(base.text) ?: return null
         val spent = kotlin.math.abs(kcValue(m.groupValues[1]) ?: return null)

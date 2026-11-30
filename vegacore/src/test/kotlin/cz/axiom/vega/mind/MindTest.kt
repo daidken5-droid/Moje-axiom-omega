@@ -391,4 +391,16 @@ class MindTest {
         val y = assertIs<Mind.Answer>(Mind.decide(Mind.Turn("kolik by to bylo za rok?", now, table = tb, prev = "kolik jsem utratil za jídlo?")))
         assertTrue(y.text.replace('\u00A0', ' ').contains("45 625 Kč za rok"), y.text)
     }
+    /** Noc 1. 12.: „kolik je to procent z příjmů?“ po „kolik jsem utratil o víkendu“ zapomnělo předchozí otázku (počítalo z celého výpisu). */
+    @Test fun percentFollowUpKeepsPreviousQuestion() {
+        val tb = cz.axiom.vega.core.Value.Table(listOf("Datum", "Částka", "Popis"), listOf(listOf("2026-10-02", "-400,00", "Albert"), listOf("2026-11-01", "-250,00", "Albert Praha"),
+            listOf("2026-11-03", "-1 000,00", "Lidl"), listOf("2026-11-05", "30 000,00", "Výplata")))
+        val a = assertIs<Mind.Answer>(Mind.decide(Mind.Turn("kolik je to procent z příjmů?", now, prev = "kolik jsem utratil o víkendu", table = tb)))
+        val x = a.text.replace('\u00A0', ' ').replace('\u202F', ' ')
+        assertTrue(x.contains("o víkendu") && x.contains("**−250,00 Kč**") && x.contains("0,83 % příjmů"), x)
+        assertEquals("výpis s výpočtem", a.skill)
+        // přímá otázka beze změny
+        val b = assertIs<Mind.Answer>(Mind.decide(Mind.Turn("kolik procent z příjmů jsem utratil za jídlo", now, table = tb)))
+        assertTrue(b.text.replace('\u00A0', ' ').replace('\u202F', ' ').contains("5,50 % příjmů"), b.text)
+    }
 }
