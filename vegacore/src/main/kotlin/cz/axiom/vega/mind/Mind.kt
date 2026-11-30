@@ -84,6 +84,9 @@ object Mind {
 
     interface Skill { val name: String; fun answer(t: Turn): Decision? }
 
+    /** Jediné znění „kurz neznám“ pro všechny dovednosti s kurzem (30. 11.: byla čtyři různá – rozhodovací tabulka i uživatel je brali jinak). */
+    private fun rateUnknown(code: String, airgap: Boolean, tail: String) = "Kurz offline neznám ($code${if (airgap) ", režim Bez sítě" else ""}) – $tail"
+
     /** Telefonní akce, které VEGA nedělá (volat, budík, hudba…) – poctivá rada, nic se nespustí. */
     private val phone = object : Skill {
         override val name = "telefon"
@@ -274,7 +277,7 @@ object Mind {
             val amounts = Regex("\\*\\*([−-]?\\d[\\d \\u00A0\\u202F]*(?:,\\d+)?) Kč\\*\\*").findAll(base.text).toList()  // tisíce s pevnou / úzkou mezerou
             if (amounts.isEmpty()) return null
             val tab = src()
-            val note = if (tab == null) "\n_Kurz ${to} offline neznám${if (t.airgap) " (režim Bez sítě)" else ""} – částky nechávám v Kč._" else {
+            val note = if (tab == null) "\n_" + rateUnknown(to, t.airgap, "částky nechávám v Kč.") + "_" else {
                 val conv = amounts.mapNotNull { a -> cz.axiom.vega.core.CzNum.parse(a.groupValues[1].replace('−', '-').replace(Regex("[\\s\\u00A0\\u202F]"), ""), false)?.let { v ->
                     cz.axiom.vega.calc.CnbRates.convert(tab, kotlin.math.abs(v), "CZK", to)?.let { "${a.groupValues[1].trimStart('−', '-')} Kč ≈ **${Quick.fmtPublic(Math.round(it * 100) / 100.0)} $to**" } } }
                 if (conv.isEmpty()) return null
@@ -295,7 +298,7 @@ object Mind {
             val base = Quick.answer(prev, t.now) ?: return null
             val kc = Regex("([−-]?\\d[\\d \\u00A0\\u202F]*(?:,\\d+)?) Kč").findAll(base).lastOrNull() ?: return null  // výsledek = poslední částka v Kč
             val v = cz.axiom.vega.core.CzNum.parse(kc.groupValues[1].replace('−', '-').replace(Regex("[\\s\\u00A0\\u202F]"), ""), false) ?: return null
-            val tab = src() ?: return Answer("$base\n_Kurz $to offline neznám${if (t.airgap) " (režim Bez sítě)" else ""} – výsledek nechávám v Kč._", name, Source.VYPOCET, "navazuje na předchozí výpočet, kurz není k dispozici")
+            val tab = src() ?: return Answer("$base\n_" + rateUnknown(to, t.airgap, "výsledek nechávám v Kč.") + "_", name, Source.VYPOCET, "navazuje na předchozí výpočet, kurz není k dispozici")
             val x = cz.axiom.vega.calc.CnbRates.convert(tab, kotlin.math.abs(v), "CZK", to) ?: return null
             return Answer("$base\n${kc.groupValues[1].trimStart('−', '-')} Kč ≈ **${Quick.fmtPublic(Math.round(x * 100) / 100.0)} $to**\n_(kurz ČNB k ${tab.date}; referenční fixing)_",
                 name, Source.KURZ, "kombinace dovedností: „a v …?“ navazuje na předchozí výpočet („${prev.take(40)}“), kurz ČNB převedl výsledek")
@@ -386,7 +389,7 @@ object Mind {
         override fun answer(t: Turn): Answer? {
             val src = t.rates ?: return null
             val q = cz.axiom.vega.calc.CnbRates.query(t.text) ?: return null
-            val tab = src() ?: return if (!t.airgap) null else Answer("Kurz offline neznám (režim Bez sítě). Napiš ho sám, třeba „${Quick.fmtPublic(q.value)} ${if (q.value == 1.0) q.from.lowercase() else q.word} po 25,2“, a spočítám to přesně.",
+            val tab = src() ?: return if (!t.airgap) null else Answer(rateUnknown(q.from, true, "napiš ho sám, třeba „${Quick.fmtPublic(q.value)} ${if (q.value == 1.0) q.from.lowercase() else q.word} po 25,2“, a spočítám to přesně."),
                 name, Source.KURZ, "převod měn v režimu Bez sítě – lístek ČNB nejde stáhnout")
             val res = cz.axiom.vega.calc.CnbRates.convert(tab, q.value, q.from, q.to) ?: return null
             return Answer("${Quick.fmtPublic(q.value)} ${q.from} = ${Quick.fmtPublic(res)} ${q.to}\n\n_(kurz ČNB k ${tab.date}; je to referenční fixing, v bance bývá o pár procent horší)_",
@@ -416,7 +419,7 @@ object Mind {
                 sum += if (plus) v else -v; shown.append(if (plus) " + " else " − ").append("${Quick.fmtPublic(v)} $code")
             }
             val calc = "$shown = ${Quick.fmtPublic(sum)} $code"
-            val tab = src() ?: return Answer("$calc\n\n_Kurz $code offline neznám${if (t.airgap) " (režim Bez sítě)" else ""} – napiš ho a přepočtu na koruny._",
+            val tab = src() ?: return Answer("$calc\n\n_" + rateUnknown(code, t.airgap, "napiš ho a přepočtu na koruny.") + "_",
                 name, Source.VYPOCET, "kombinace dovedností: výpočet v $code, kurz ČNB není k dispozici")
             val czk = cz.axiom.vega.calc.CnbRates.convert(tab, sum, code, "CZK") ?: return null
             return Answer("$calc = ${Quick.fmtPublic(Math.round(czk * 100) / 100.0)} CZK\n\n_(kurz ČNB k ${tab.date}; je to referenční fixing, v bance bývá o pár procent horší)_",

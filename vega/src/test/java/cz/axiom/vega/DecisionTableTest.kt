@@ -55,6 +55,9 @@ class DecisionTableTest {
         "Operation Prato" to Who.WEB,
         "najdi v mých souborech smlouva" to Who.NASTROJ,
         "zapiš na štítek Ahoj" to Who.NFC, "přečti NFC štítek" to Who.NFC,
+        // 30. 11.: dnešní rozhodnutí jádra (sonda laických dotazů a routeru)
+        "dvanáct krát dvanáct" to Who.VYPOCET, "kolik zaplatím za elektřinu 3000 kWh po 6 Kč" to Who.VYPOCET, "pusť nějakou hudbu" to Who.RADA_TELEFON,
+        "20 dolarů je kolik korun" to Who.KURZ, "kolik je 25 eur plus 10 eur v korunách" to Who.KURZ, "najdi mi v dokumentech nájemní smlouvu" to Who.NASTROJ,
     )
 
     @Test fun whoAnswersOffline() {

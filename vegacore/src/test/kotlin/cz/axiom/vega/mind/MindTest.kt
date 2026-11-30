@@ -74,7 +74,7 @@ class MindTest {
         assertEquals(1, fetched, "u výpočtu, který není převod měn, se kurz nestahuje")
         // Bez sítě: tabulka není → poctivě „kurz offline neznám“ s návodem
         val off = assertIs<Mind.Answer>(Mind.decide(Mind.Turn("100 eur na koruny", now, airgap = true, rates = { null })))
-        assertTrue(off.text.startsWith("Kurz offline neznám"), off.text)
+        assertTrue(off.text.startsWith("Kurz offline neznám (EUR, režim Bez sítě)"), off.text)
         // bez zdroje kurzů (jiná cesta než rozhovor) dovednost mlčí a rozhoduje kalkulačka jako dřív
         assertTrue((Mind.decide(Mind.Turn("100 eur na koruny", now)) as? Mind.Answer)?.skill != "kurz")
     }
@@ -215,7 +215,7 @@ class MindTest {
         // bez měny → obyčejný výpis; bez lístku (Bez sítě) poctivě řekne, že kurz nezná, a částku nechá v Kč
         assertEquals("výpis", (Mind.decide(Mind.Turn("kolik jsem utratil za jídlo?", now, table = tb, rates = { cnb })) as Mind.Answer).skill)
         val off = assertIs<Mind.Answer>(Mind.decide(Mind.Turn("kolik jsem utratil v dolarech?", now, table = tb, airgap = true, rates = { null })))
-        assertTrue(sp(off.text).contains("1 250,00 Kč") && off.text.contains("Kurz USD offline neznám"), off.text)
+        assertTrue(sp(off.text).contains("1 250,00 Kč") && off.text.contains("Kurz offline neznám (USD, režim Bez sítě)"), off.text)
     }
 
     /** K6 + K4: krátké „a v eurech?“ po otázce na útraty navazuje na předchozí otázku (sdílený kontext obratu) a převede ji – dřív „v eurech“ ztraceno, odpověď jen v Kč. */
