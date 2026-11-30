@@ -103,3 +103,8 @@ K5 začato (fuzz jádra MindFuzzTest: 4 000 obratů s plným kontextem, žádný
 Ops.decide() zrušeno: bod zvratu, tarif, součin, samoúprava, rozšíření, uložení odpovědi jako dokumentu, export tabulky a hodnocení důkazů
 jsou dovednosti jádra (14 dovedností + akce, které vykoná aplikace). V Ops rozhoduje jen jádro (2 volání) a router (2 volání) –
 rozhodovací místa 2 (cíl splněn). K6 začato: dovednost „výpis v měně“ – „kolik jsem utratil za jídlo v eurech?“ = výpis (útraty v Kč) + kurz ČNB (dřív „v eurech“ tiše ignorováno, odpověď jen v Kč); Bez sítě poctivě „kurz neznám“; navazující „a v eurech?“ po otázce na útraty (dřív ztraceno); 30. 11.: „výpočet v měně“ – „kolik je 25 eur plus 10 eur v korunách“ = výpočet + kurz (různé měny se naslepo nesčítají). Další krok: router jako poslední dovednost jádra (K3 dokončení), další kombinace (K6).
+
+### 30. 11. – K3 dokončeno: router je poslední dovednost jádra
+Hlavní cesta zprávy má jediné rozhodovací místo – jádro (`Mind`): přesné dovednosti, akce, a nakonec router záměrů (akce `Route`, zdroj „záměr“),
+včetně rozhovoru s modelem. Ops jen vykoná. Router mimo jádro zůstává v dočasném chatu (jen hlídá „pamatuj si“ – dočasný chat nic neukládá).
+Rozhodovací místa v Ops 2 → 1.

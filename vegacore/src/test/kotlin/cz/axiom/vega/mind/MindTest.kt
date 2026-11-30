@@ -22,7 +22,7 @@ class MindTest {
         listOf("napiš mi e-mail šéfovi", "co je CV", "Operation Prato").forEach { assertEquals(Mind.Pass, Mind.decide(Mind.Turn(it, now)), it) }
     }
 
-    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("vysvětlení", "výpis v měně", "výpis", "export", "paměť", "navazující otázka", "důkazy", "samoúprava", "rozšíření", "telefon", "výtah", "výpočet v měně", "kurz", "součin", "bod zvratu", "tarif", "dokument", "export výsledku", "rychlé výpočty", "malé řeči"), Mind.skills.map { it.name })
+    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("vysvětlení", "výpis v měně", "výpis", "export", "paměť", "navazující otázka", "důkazy", "samoúprava", "rozšíření", "telefon", "výtah", "výpočet v měně", "kurz", "součin", "bod zvratu", "tarif", "dokument", "export výsledku", "rychlé výpočty", "malé řeči", "záměr"), Mind.skills.map { it.name })
 
     /** K3: malé řeči jen bez modelu – s modelem „ahoj“ patří rozhovoru s modelem. */
     @Test fun smallTalkOnlyWithoutModel() {
@@ -265,5 +265,18 @@ class MindTest {
         assertTrue((Mind.decide(Mind.Turn("kolik je 25 eur plus 10 dolarů v korunách", now, rates = { cnb })) as? Mind.Answer)?.skill != "výpočet v měně")
         val off = assertIs<Mind.Answer>(Mind.decide(Mind.Turn("100 eur minus 20 eur na koruny", now, airgap = true, rates = { null })))
         assertTrue(off.text.replace('\u00A0', ' ').contains("80 EUR") && off.text.contains("neznám"), off.text)
+    }
+
+    /** K3 dokončeno: router je poslední dovednost jádra – co žádná dovednost nevyřídí, jádro pošle záměrem (akce Route) s původem; bez kontextu routeru mlčí. */
+    @Test fun routerIsTheLastSkill() {
+        val ctx = cz.axiom.vega.core.Router.Ctx(false, null, false, false, null)
+        val a = assertIs<Mind.Act>(Mind.decide(Mind.Turn("najdi v mých souborech smlouva", now, routerCtx = ctx)))
+        assertEquals("záměr", a.skill); assertEquals(Mind.Source.ZAMER, a.source)
+        assertIs<Mind.Action.Route>(a.action)
+        // přesná odpověď jádra má přednost před routerem
+        assertEquals("rychlé výpočty", (Mind.decide(Mind.Turn("kolik je 2 + 2", now, routerCtx = ctx)) as Mind.Answer).skill)
+        // volná otázka = záměr rozhovor (jádro ho předá modelu přes aplikaci)
+        assertIs<cz.axiom.vega.core.Router.Intent.Talk>(((Mind.decide(Mind.Turn("napiš mi básničku", now, routerCtx = ctx)) as Mind.Act).action as Mind.Action.Route).intent)
+        assertEquals(Mind.Pass, Mind.decide(Mind.Turn("napiš mi básničku", now)))
     }
 }

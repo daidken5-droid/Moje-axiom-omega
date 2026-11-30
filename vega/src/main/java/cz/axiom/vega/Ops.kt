@@ -938,6 +938,7 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
         // K4: JEDNO volání jádra před routerem se sdíleným kontextem obratu – tabulka výpisu, předchozí zpráva, paměť, poslední rozhodnutí.
         // Dřív dvě volání, každé s useknutým kontextem (výpis/export bez paměti, paměť/navazování bez tabulky).
         // s přílohou jen dovednosti, které dřív běžely v Ops.decide bez ohledu na přílohy (důkazy z příloh, kalkulace, akce)
+        var routed: Router.Intent? = null  // K3: router je poslední dovednost jádra – záměr přijde jako akce Route
         run {
             val scope = scopeOf(ws); val tk = tariffKey(scope); val ek = econKey(scope)
             val evDocs = msgAtt.filter { !it.name.endsWith(".csv", true) && !it.name.endsWith(".tsv", true) }
@@ -948,9 +949,10 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
                 inProject = scope != "global", canSelfUpdate = vault.has("github"), resultIsTable = lastRunIn(chatId)?.last is Value.Table,
                 evidence = kv.read(evidenceKey(chatId))?.let { runCatching { JSONArray(it) }.getOrNull() }?.let { EvidenceCards.docsOf(it) },
                 attachedDocs = evDocs.size to { evDocs.map { evidenceDoc(it) } },
-                rates = { cnbTable() })  // líně: lístek ČNB jen u „… v eurech“ nad výpisem (K6)
+                rates = { cnbTable() },  // líně: lístek ČNB jen u „… v eurech“ nad výpisem (K6)
+                routerCtx = Router.Ctx(msgAtt.isNotEmpty(), lastAttachment()?.name, ws != null, lastRunIn(chatId) != null, procedures, msgAtt.size, learned = tuning.active()))
             // jádro rozhodne (útraty z tabulky, uložit do Excelu, „proč?“, „kde bydlím?“, „a zítra?“), aplikace vykoná
-            when (val d = cz.axiom.vega.mind.Mind.decide(turn, onError = ::coreCrash, only = if (msgAtt.isEmpty()) setOf("vysvětlení", "výpis v měně", "výpis", "export", "paměť", "navazující otázka", "samoúprava", "rozšíření", "součin", "bod zvratu", "tarif", "dokument", "export výsledku", "důkazy") else setOf("důkazy", "samoúprava", "rozšíření", "součin", "bod zvratu", "tarif", "dokument", "export výsledku"))) {
+            when (val d = cz.axiom.vega.mind.Mind.decide(turn, onError = ::coreCrash, only = if (msgAtt.isEmpty()) setOf("vysvětlení", "výpis v měně", "výpis", "export", "paměť", "navazující otázka", "samoúprava", "rozšíření", "součin", "bod zvratu", "tarif", "dokument", "export výsledku", "důkazy", "záměr") else setOf("důkazy", "samoúprava", "rozšíření", "součin", "bod zvratu", "tarif", "dokument", "export výsledku", "záměr"))) {
                 is cz.axiom.vega.mind.Mind.Answer -> { mindReply(chatId, d); return }
                 is cz.axiom.vega.mind.Mind.Act -> when (val ac = d.action) {
                     is cz.axiom.vega.mind.Mind.Action.SaveTable -> { saveTable(chatId, d, ac.table, ac.base); return }
@@ -968,13 +970,14 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
                         val change = EvidenceCards.changes(ac.previous?.let { cz.axiom.vega.core.Evidence.assess(it) }, a)
                         mindReply(chatId, cz.axiom.vega.mind.Mind.Answer((if (change.isNotEmpty()) "Změna hodnocení po novém dokladu – " + change.joinToString("; ") + ".\n\n" else "") + cz.axiom.vega.core.Evidence.render(a), d.skill, d.source, d.why),
                             EvidenceCards.evidenceCard(a)); return }
+                    is cz.axiom.vega.mind.Mind.Action.Route -> routed = ac.intent
                     is cz.axiom.vega.mind.Mind.Action.EconTable -> { econCsv(chatId, scope, ac.unit, ac.qtys, ws); note { selftune.routed("jádro: ${d.skill} (${d.source.label})") }; return }
                     is cz.axiom.vega.mind.Mind.Action.Remember -> { if (ac.slot == "tarif") kv.write(tk, ac.json); mindReply(chatId, cz.axiom.vega.mind.Mind.Answer(ac.text, d.skill, d.source, d.why)); return }
                 }
                 cz.axiom.vega.mind.Mind.Pass -> {}
             }
         }
-        val intent = Router.route(text, Router.Ctx(msgAtt.isNotEmpty(), lastAttachment()?.name, ws != null, lastRunIn(chatId) != null, procedures, msgAtt.size, learned = tuning.active()))
+        val intent = routed ?: Router.Intent.Talk(thinkingAloud = false, creative = false)  // pád routeru (ohlášen do deníku) = rozhovor
         note { selftune.routed(SelfTune.area(intent)) }
         // K5: i rozhodnutí routeru má původ pro „proč?“ (rozhovor si zapíše jádro / model sám)
         if (intent !is Router.Intent.Talk) rememberDecision(chatId, SelfTune.area(intent), cz.axiom.vega.mind.Mind.Source.ZAMER, "žádná dovednost jádra zprávu nevyřídila, tak ji router poslal nástroji")

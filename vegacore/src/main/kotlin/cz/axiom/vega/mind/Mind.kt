@@ -40,7 +40,9 @@ object Mind {
                     /** Doklady rozpracovaného hodnocení pravdivosti v této konverzaci (null = žádné). */
                     val evidence: List<cz.axiom.vega.core.Evidence.Doc>? = null,
                     /** Přílohy zprávy jako doklady: počet hned, text až při potřebě (čtení PDF / OCR je drahé). */
-                    val attachedDocs: Pair<Int, () -> List<cz.axiom.vega.core.Evidence.Doc>>? = null)
+                    val attachedDocs: Pair<Int, () -> List<cz.axiom.vega.core.Evidence.Doc>>? = null,
+                    /** Kontext routeru záměrů (přílohy, projekt, poslední výsledek…) – s ním je router poslední dovedností jádra. */
+                    val routerCtx: cz.axiom.vega.core.Router.Ctx? = null)
     /** Stav uložený aplikací (kalkulace) a jak je starý – jádro samo rozhodne, zda na něj ještě navázat. */
     data class Saved<T>(val value: T, val ageMs: Long, val sameChat: Boolean = false)
     /** Jak aplikace uloží kalkulaci: NONE = nic, PARTIAL = jen údaje (bez zrcadla v paměti), FULL = údaje + konverzace + zrcadlo v Paměti. */
@@ -71,6 +73,8 @@ object Mind {
         data class SaveDocument(val pdf: Boolean) : Action
         /** Uložit poslední výsledek (tabulku) této konverzace jako CSV pro Excel. */
         data object ExportResult : Action
+        /** Záměr rozpoznaný routerem (hledání, rešerše, nástroj, projekt, rozhovor…) – aplikace ho vykoná. */
+        data class Route(val intent: cz.axiom.vega.core.Router.Intent) : Action
         /** Hodnocení pravdivosti: [previous] = doklady rozpracovaného hodnocení (null = nové), [added] = nové doklady; aplikace ohodnotí, uloží a ukáže změnu. */
         data class Evidence(val previous: List<cz.axiom.vega.core.Evidence.Doc>?, val added: List<cz.axiom.vega.core.Evidence.Doc>) : Action
         data class EconTable(val unit: cz.axiom.vega.core.Econ.Unit, val qtys: List<Double>) : Action
@@ -384,8 +388,20 @@ object Mind {
         override fun answer(t: Turn) = if (!t.noModel) null else SmallTalk.answer(t.text, t.airgap)?.let { Answer(it, name, Source.MALE_RECI, "bez modelu: známá věta nebo otázka na VEGA") }
     }
 
-    /** Pořadí je jediné a popsané: vysvětlení (jen na „proč?“ po odpovědi jádra), výpis v měně (kombinace výpis + kurz, K6), výpis (jen s tabulkou z této konverzace), export výpisu (akce, vykoná aplikace), paměť (vlastní údaj má přednost), navazující otázka (jen s předchozí zprávou), důkazy (≥ 2 doklady), samoúprava a rozšíření (akce, jen s GitHubem / v projektu), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), výpočet v měně (K6: součet + kurz), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), kurz ČNB (jen se zdrojem kurzů, před kalkulačkou), součin, bod zvratu, tarif, uložení odpovědi jako dokumentu a export výsledku (před routerem), pak výpočty, nakonec malé řeči (jen bez modelu). */
-    val skills: List<Skill> = listOf(explain, statementInCurrency, statement, export, memory, followUp, evidence, selfUpdate, extension, phone, digest, calcInCurrency, rate, product, breakEven, tariff, document, resultExport, quick, smallTalk)
+    /** Router záměrů jako POSLEDNÍ dovednost (K3): co žádná dovednost nevyřídila přesně, dostane záměr – i rozhovor s modelem. */
+    private val router = object : Skill {
+        override val name = "záměr"
+        override fun answer(t: Turn): Decision? {
+            val ctx = t.routerCtx ?: return null
+            val i = cz.axiom.vega.core.Router.route(t.text, ctx)
+            val area = cz.axiom.vega.core.SelfTune.area(i)
+            return Act(Action.Route(i), name, Source.ZAMER, if (i is cz.axiom.vega.core.Router.Intent.Talk) "žádná dovednost jádra neměla přesnou odpověď – volná otázka pro rozhovor"
+                else "žádná dovednost jádra zprávu nevyřídila, tak ji router podle slov poslal nástroji „$area“")
+        }
+    }
+
+    /** Pořadí je jediné a popsané: vysvětlení (jen na „proč?“ po odpovědi jádra), výpis v měně (kombinace výpis + kurz, K6), výpis (jen s tabulkou z této konverzace), export výpisu (akce, vykoná aplikace), paměť (vlastní údaj má přednost), navazující otázka (jen s předchozí zprávou), důkazy (≥ 2 doklady), samoúprava a rozšíření (akce, jen s GitHubem / v projektu), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), výpočet v měně (K6: součet + kurz), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), kurz ČNB (jen se zdrojem kurzů, před kalkulačkou), součin, bod zvratu, tarif, uložení odpovědi jako dokumentu a export výsledku (před routerem), pak výpočty, pak malé řeči (jen bez modelu), nakonec router záměrů (jen s kontextem routeru) – i rozhovor s modelem je jeho záměr. */
+    val skills: List<Skill> = listOf(explain, statementInCurrency, statement, export, memory, followUp, evidence, selfUpdate, extension, phone, digest, calcInCurrency, rate, product, breakEven, tariff, document, resultExport, quick, smallTalk, router)
 
     /** [only] = jen vybrané dovednosti (před routerem běží jen „navazující otázka“, ať se nemění směrování ostatních zpráv). */
     /** [onError] = pád dovednosti (K5): obrat pokračuje další dovedností, ale pád se ohlásí (deník), neztratí se. */
