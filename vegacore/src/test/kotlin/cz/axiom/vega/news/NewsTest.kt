@@ -275,4 +275,17 @@ class NewsDateCzechTest {
         org.junit.Assert.assertEquals(java.time.Instant.parse("2026-07-01T06:00:00Z"), News.date("1.7.2026 08:00"))
         org.junit.Assert.assertNull(News.date("nějaký nesmysl"))
     }
+
+    /** Rotace 30. 11. (ranní přehled): tvary dat z reálných feedů, které dřív vracely null – zpráva tiše vypadla z přehledu. */
+    @Test fun moreRealWorldDateShapes() {
+        fun d(s: String) = News.date(s)?.toString()
+        kotlin.test.assertEquals("2026-11-30T05:15:00Z", d("30 Nov 2026 06:15 CET"))
+        kotlin.test.assertEquals("2026-11-30T05:15:00Z", d("2026-11-30 06:15:00 CET"))
+        kotlin.test.assertEquals("2026-07-01T04:15:00Z", d("2026-07-01 06:15:00 CEST"))
+        kotlin.test.assertEquals("2026-11-30T06:15:00Z", d("Mon, 30 Nov 2026 06:15 UTC"))
+        // jen datum (bez času): poledne místního času – do okna toho dne, ne do předchozího ani následujícího
+        kotlin.test.assertEquals("2026-11-29T11:00:00Z", d("2026-11-29"))
+        kotlin.test.assertEquals("2026-11-29T11:00:00Z", d("29.11.2026"))
+        kotlin.test.assertEquals(null, d("zítra ráno"))
+    }
 }

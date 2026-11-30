@@ -106,6 +106,13 @@ object News {
             .replace(Regex("^(\\d{4}-\\d\\d-\\d\\d) (\\d\\d:\\d\\d(?::\\d\\d(?:\\.\\d+)?)?) ?(?:([+-]\\d\\d):?(\\d\\d)|(Z))$")) { m ->
                 "${m.groupValues[1]}T${m.groupValues[2]}${if (m.groupValues[5].isNotEmpty()) "Z" else "${m.groupValues[3]}:${m.groupValues[4]}"}" }
         local(v)?.let { return it }
+        // pásmo zkratkou bez sekund / u ISO tvaru („30 Nov 2026 06:15 CET“, „2026-11-30 06:15:00 CEST“) → číselný posun (30. 11.: dřív null = zpráva vypadla)
+        ZONE_ABBR.entries.firstOrNull { v.endsWith(" " + it.key) }?.let { (k, off) ->
+            val n = v.removeSuffix(" $k") + " $off"
+            Regex("^(\\d{4}-\\d\\d-\\d\\d) (\\d\\d:\\d\\d(?::\\d\\d)?) ([+-]\\d\\d)(\\d\\d)$").find(n)?.let { m ->
+                runCatching { java.time.OffsetDateTime.parse("${m.groupValues[1]}T${m.groupValues[2]}${m.groupValues[3]}:${m.groupValues[4]}").toInstant() }.getOrNull()?.let { return it } }
+            if (n != v) date(n)?.let { return it }
+        }
         val w = czech(v)
         return runCatching { ZonedDateTime.parse(w, RFC).toInstant() }.getOrNull()
             ?: runCatching { ZonedDateTime.parse(w, RFC_NAMED).toInstant() }.getOrNull()
@@ -132,8 +139,12 @@ object News {
         }
         return v
     }
-    /** Bez časového pásma („2026-11-24 05:20“, „24.11.2026 05:20“) – české weby píšou místní čas → Europe/Prague. */
+    private val ZONE_ABBR = mapOf("CEST" to "+0200", "CET" to "+0100", "UTC" to "+0000", "GMT" to "+0000", "SELČ" to "+0200", "SEČ" to "+0100")
+    /** Bez časového pásma („2026-11-24 05:20“, „24.11.2026 05:20“) – české weby píšou místní čas → Europe/Prague.
+     *  Jen datum („2026-11-29“, „29.11.2026“) = poledne místního času: zpráva patří do okna toho dne (dřív null = vypadla). */
     private fun local(v: String): Instant? {
+        Regex("^(\\d{4})-(\\d\\d)-(\\d\\d)$").find(v)?.let { m -> return runCatching { LocalDate.of(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt()).atTime(12, 0).atZone(ZONE).toInstant() }.getOrNull() }
+        Regex("^(\\d{1,2})\\.\\s?(\\d{1,2})\\.\\s?(\\d{4})$").find(v)?.let { m -> return runCatching { LocalDate.of(m.groupValues[3].toInt(), m.groupValues[2].toInt(), m.groupValues[1].toInt()).atTime(12, 0).atZone(ZONE).toInstant() }.getOrNull() }
         Regex("^(\\d{4})-(\\d\\d)-(\\d\\d)[ T](\\d{1,2}):(\\d\\d)(?::(\\d\\d))?$").find(v)?.let { m -> return runCatching { java.time.LocalDateTime.of(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt(), m.groupValues[4].toInt(), m.groupValues[5].toInt(), m.groupValues[6].ifEmpty { "0" }.toInt()).atZone(ZONE).toInstant() }.getOrNull() }
         Regex("^(\\d{1,2})\\.\\s?(\\d{1,2})\\.\\s?(\\d{4}),?\\s+(\\d{1,2}):(\\d\\d)(?::(\\d\\d))?$").find(v)?.let { m -> return runCatching { java.time.LocalDateTime.of(m.groupValues[3].toInt(), m.groupValues[2].toInt(), m.groupValues[1].toInt(), m.groupValues[4].toInt(), m.groupValues[5].toInt(), m.groupValues[6].ifEmpty { "0" }.toInt()).atZone(ZONE).toInstant() }.getOrNull() }
         return null

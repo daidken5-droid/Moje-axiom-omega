@@ -559,3 +559,8 @@ brala „kde…?“ jako dotaz) → hledání v místních dokumentech; „zprac
 Kandidáti vyřešeni v 10:17: „pusť nějakou hudbu“ → rada k akci telefonu; „kolik zaplatím za elektřinu 3000 kWh po 6 Kč“ → součin s postupem (3 000 kWh × 6 Kč = 18 000 Kč).
 Rozhodovací tabulka K1 rozšířena o 6 dnešních rozhodnutí (34 vstupů); hláška „kurz neznám“ sjednocena v jádře (4 znění → 1, `Mind.rateUnknown`).
 5. znění v kalkulačce sloučeno v 11:17 – jediné znění `CnbRates.unknown` pro kalkulačku i jádro.
+
+### Odpoledne 30. 11. – ranní přehled zpráv (rotace)
+Sonda okrajových případů: okno 05:20→05:20 přes přechod času správně (23 h / 25 h), entity a CDATA správně, slučování témat bez falešného
+spojení (Sparta × Slavia, Praha × Brno). **Nález:** data „30 Nov 2026 06:15 CET“, „2026-11-30 06:15:00 CEST“ a samotné datum („2026-11-29“, „29.11.2026“)
+vracela null → zpráva tiše vypadla z přehledu. Opraveno v `News.date` (zkratky pásem, jen datum = poledne místního času).
