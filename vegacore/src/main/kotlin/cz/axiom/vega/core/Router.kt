@@ -115,7 +115,9 @@ object Router {
      */
     fun route(raw: String, c: Ctx): Intent {
         val r = routeRaw(raw, c)
-        return if (!c.hasAttachment && isAction(r) && HOW_TO.containsMatchIn(f(raw))) Intent.Talk(thinkingAloud = false, creative = false) else r
+        // „kde mám tu fakturu?“ je otázka, ale odpověď JE hledání v místních dokumentech (jen čte, nic nemění) – pojistka HOW_TO se ho netýká (30. 11.)
+        val readOnlySearch = r is Intent.Tool && r.id == "index.search"
+        return if (!c.hasAttachment && isAction(r) && !readOnlySearch && HOW_TO.containsMatchIn(f(raw))) Intent.Talk(thinkingAloud = false, creative = false) else r
     }
 
     private fun routeRaw(raw: String, c: Ctx): Intent {
@@ -159,7 +161,8 @@ object Router {
         c.procedures?.find(text)?.let { p -> if (c.hasAttachment || p.inputKind == "TEXT") return Intent.RunProcedure(p) }
         // --- výpis → nástroj
         // bez přílohy / výsledku jen výslovné „udělej nástroj / parser“ („výpis z rejstříku“, „posílat výpis každý týden“ jsou otázky)
-        if (has(t, "vypis") && has(t, "nastroj|kazdy tyden|pokazde|zpracuj\\b|zpracovat|parser|z toho") && (c.hasAttachment || c.lastResult || has(t, "nastroj|parser"))) return Intent.BuildStatementTool
+        // „zpracuj výpis z banky“ i bez přílohy = nástroj na výpis (požádá o soubor), ne webová rešerše tématu „výpis z banky“ (sonda 30. 11.)
+        if (has(t, "vypis") && has(t, "nastroj|kazdy tyden|pokazde|zpracuj\\b|zpracovat|parser|z toho") && (c.hasAttachment || c.lastResult || has(t, "nastroj|parser|^zpracuj\\b|^zpracovat\\b"))) return Intent.BuildStatementTool
         // výpočet nad přiloženým výpisem = deterministický nástroj, ne odhad modelu
         if (c.hasAttachment && has(t, "vypis|csv|export") && has(t, "spocitej|secti|kolik|prijm|vydaj|saldo|soucet|bilanc")) return Intent.BuildStatementTool
         // laik nenapíše „z výpisu“: „kolik jsem utratil“, „spočítej příjmy a výdaje“ u souboru, který výpisem je → přesný nástroj, ne odhad modelu
@@ -201,7 +204,9 @@ object Router {
             return Intent.Tool("csv.inspect", emptyMap(), "obsah CSV")
         if ((has(t, "\\bcsv\\b") || (c.hasAttachment && has(t, "\\bimport"))) && has(t, "rozbil|nefunguje|proc|chyba|spatn|divn|nesedi|zkontroluj|nacti|prohlédni|prohledni")) return Intent.Tool("csv.inspect", emptyMap(), "diagnostika CSV")
         if (has(t, "\\bjson\\b") && (c.hasAttachment || text.trimStart().startsWith("{") || text.trimStart().startsWith("["))) return Intent.Tool("json.inspect", emptyMap(), "JSON")
-        if (has(t, "najdi v (mych )?souborech|v mych souborech|v dokumentech najdi")) return Intent.Tool("index.search", emptyMap(), "lokální index")
+        // 30. 11. (sonda): i „najdi mi v dokumentech …“, „najdi v souborech …“, „kde mám tu fakturu / smlouvu …“ (dřív rozhovor)
+        if (has(t, "najdi (mi )?v (mych |svych )?(souborech|dokumentech)|v mych (souborech|dokumentech)|v dokumentech najdi|^kde (mam|je|jsem dal\\w*|jsem ulozil\\w*) (ten |tu |to |tuhle |tenhle |moji |mou |svoji |svou )?(smlouv|faktur|dokument|soubor|uctenk|potvrzen|vypis|pdf|scan|sken|navod|zarucak|zarucni)"))
+            return Intent.Tool("index.search", emptyMap(), "lokální index")
         // --- programování
         // projekt s kódem jen u programátorského zadání: „napiš mi program na oslavu“ / „projekt zahrady“ / „e-mail kvůli projektu“ jsou texty
         val codeWord = has(t, "skript|parser|kalkulack|rozsireni|aplikac|\\bkod\\b|javascript|\\bjs\\b|python|kotlin|funkc|naprogramuj|program(,| ktery| co) (spocita|prevede|vypocita|zpracuje|nacte|vytahne)")

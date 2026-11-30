@@ -552,3 +552,8 @@ CI ráno: #367 zelené (uzávěrka noci), Kotlin 570/0, UI 6/6.
 Zbývající Pass (kandidáti, nové funkce jen když zacelí mezeru v hlavní cestě): čas v jiném městě, „17 % DPH z 1 000“ (jiná sazba),
 °C → °F, „kolikátý den v roce“, věk v roce X, galon → l, „25 eur plus 10 eur v korunách“, cena za kus × počet, čísla slovy („dvanáct krát dvanáct“,
 „sto děleno čtyřmi“, „polovina z tisíce“). Čísla slovy: hotovo v 06:47 jako jeden převod `Text.numberWords` před stávající kalkulačkou (ne nová dovednost).
+
+### Sonda routeru 30. 11. dopoledne – 40 laických vět přes jádro s routerem
+Opraveno (hlavní cesta „Moje dokumenty“): „najdi mi v dokumentech nájemní smlouvu“, „kde mám tu fakturu od Alzy“ šly do rozhovoru (pojistka HOW_TO
+brala „kde…?“ jako dotaz) → hledání v místních dokumentech; „zpracuj výpis z banky“ bez přílohy šlo do webové rešerše → nástroj na výpis (požádá o soubor).
+Kandidáti (beze změny): „pusť nějakou hudbu“ → rozhovor místo rady k akci telefonu; „kolik zaplatím za elektřinu 3000 kWh po 6 Kč“ → rozhovor (výpočet).

@@ -302,4 +302,15 @@ class MindTest {
         val none: (String) -> String? = { "To zatím nevím – neřekl/a jsi mi to. Stačí napsat třeba „pamatuj si, že je mi … let“ a budu to vědět." }
         assertTrue((Mind.decide(Mind.Turn("kolik mi bude za 5 let", now, recall = none)) as Mind.Answer).text.startsWith("To zatím nevím"))
     }
+
+    /** Sonda routeru 30. 11. (hlavní cesta „Moje dokumenty“): hledání v dokumentech jinými slovy šlo do rozhovoru, „zpracuj výpis z banky“ do webové rešerše. */
+    @Test fun routerMyDocumentsPhrasings() {
+        val ctx = cz.axiom.vega.core.Router.Ctx(false, null, false, false, null)
+        fun intent(q: String) = ((Mind.decide(Mind.Turn(q, now, routerCtx = ctx)) as Mind.Act).action as Mind.Action.Route).intent
+        for (q in listOf("najdi mi v dokumentech nájemní smlouvu", "kde mám tu fakturu od Alzy", "najdi v souborech potvrzení o studiu"))
+            assertEquals("index.search", (intent(q) as? cz.axiom.vega.core.Router.Intent.Tool)?.id, q)
+        assertEquals(cz.axiom.vega.core.Router.Intent.BuildStatementTool, intent("zpracuj výpis z banky"))
+        // běžné věty se slovem „kde mám“ nejsou hledání v souborech
+        assertTrue(intent("kde mám koupit dobrý kávovar") !is cz.axiom.vega.core.Router.Intent.Tool)
+    }
 }
