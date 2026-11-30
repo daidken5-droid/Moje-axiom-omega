@@ -22,7 +22,7 @@ class MindTest {
         listOf("napiš mi e-mail šéfovi", "co je CV", "Operation Prato").forEach { assertEquals(Mind.Pass, Mind.decide(Mind.Turn(it, now)), it) }
     }
 
-    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("vysvětlení", "výpis v měně", "výpis", "export", "paměť", "navazující otázka", "důkazy", "samoúprava", "rozšíření", "telefon", "výtah", "kurz", "součin", "bod zvratu", "tarif", "dokument", "export výsledku", "rychlé výpočty", "malé řeči"), Mind.skills.map { it.name })
+    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("vysvětlení", "výpis v měně", "výpis", "export", "paměť", "navazující otázka", "důkazy", "samoúprava", "rozšíření", "telefon", "výtah", "výpočet v měně", "kurz", "součin", "bod zvratu", "tarif", "dokument", "export výsledku", "rychlé výpočty", "malé řeči"), Mind.skills.map { it.name })
 
     /** K3: malé řeči jen bez modelu – s modelem „ahoj“ patří rozhovoru s modelem. */
     @Test fun smallTalkOnlyWithoutModel() {
@@ -251,5 +251,19 @@ class MindTest {
         for (q in listOf("jedna paní mi řekla, že to nejde", "sto let samoty je dobrá kniha"))
             assertTrue((Mind.decide(Mind.Turn(q, now)) as? Mind.Answer)?.skill != "rychlé výpočty", q)
         assertEquals("12 krát 12", cz.axiom.vega.base.Text.numberWords("dvanáct krát dvanáct"))
+    }
+
+    /** K6: „kolik je 25 eur plus 10 eur v korunách“ = výpočet (součet v měně) + kurz ČNB – dřív Pass (šlo k modelu). */
+    @Test fun arithmeticInForeignCurrencyCombinesCalcAndRate() {
+        val cnb = cz.axiom.vega.calc.CnbRates.parse("27.11.2026 #230\nzemě|měna|množství|kód|kurz\nEMU|euro|1|EUR|25,000\nUSA|dolar|1|USD|20,000\n")
+        val a = assertIs<Mind.Answer>(Mind.decide(Mind.Turn("kolik je 25 eur plus 10 eur v korunách", now, rates = { cnb })))
+        assertEquals("výpočet v měně", a.skill)
+        val sp = a.text.replace('\u00A0', ' ')
+        assertTrue(sp.contains("25 EUR + 10 EUR = 35 EUR") && sp.contains("875 CZK") && sp.contains("kurz ČNB k 27.11.2026"), a.text)
+        assertTrue(a.why.contains("výpočet") && a.why.contains("kurz"), a.why)
+        // různé měny se nesčítají naslepo; bez lístku poctivě „kurz neznám“
+        assertTrue((Mind.decide(Mind.Turn("kolik je 25 eur plus 10 dolarů v korunách", now, rates = { cnb })) as? Mind.Answer)?.skill != "výpočet v měně")
+        val off = assertIs<Mind.Answer>(Mind.decide(Mind.Turn("100 eur minus 20 eur na koruny", now, airgap = true, rates = { null })))
+        assertTrue(off.text.replace('\u00A0', ' ').contains("80 EUR") && off.text.contains("neznám"), off.text)
     }
 }

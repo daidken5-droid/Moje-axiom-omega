@@ -348,14 +348,44 @@ object Mind {
         }
     }
 
+    /** K6 – „kolik je 25 eur plus 10 eur v korunách“: výpočet (součet / rozdíl ve stejné měně) + kurz ČNB. Různé měny se naslepo nesčítají. */
+    private val calcInCurrency = object : Skill {
+        override val name = "výpočet v měně"
+        private val cur = "(eur\\w*|dolar\\w*|usd|libr\\w*|liber|gbp|frank\\w*|chf|zlot\\w*|pln)"
+        private val num = "(\\d+(?: \\d{3})*(?:[.,]\\d+)?)"  // mezera jen jako oddělovač tisíců (jinak by spolkla mezeru před měnou)
+        private val whole = Regex("^(?:kolik je |kolik dela |spocitej |preved )?$num $cur((?: (?:plus|minus|\\+|-) $num(?: $cur)?)+) (?:v|na|do) (?:korun\\w*|kc|czk)$")
+        private val part = Regex("(plus|minus|\\+|-) $num(?: $cur)?")
+        override fun answer(t: Turn): Answer? {
+            val src = t.rates ?: return null
+            val q = cz.axiom.vega.base.Text.query(t.text).replace("€", " eur ").replace(Regex("\\s+"), " ").trim()
+            val m = whole.find(q) ?: return null
+            val code = cz.axiom.vega.calc.CnbRates.code(m.groupValues[2]) ?: return null
+            fun n(s: String) = s.replace(" ", "").replace(',', '.').toDoubleOrNull()
+            var sum = n(m.groupValues[1]) ?: return null
+            val shown = StringBuilder("${Quick.fmtPublic(sum)} $code")
+            for (p in part.findAll(m.groupValues[3])) {
+                if (p.groupValues[3].isNotEmpty() && cz.axiom.vega.calc.CnbRates.code(p.groupValues[3]) != code) return null  // jiná měna – nesčítat naslepo
+                val v = n(p.groupValues[2]) ?: return null
+                val plus = p.groupValues[1] == "plus" || p.groupValues[1] == "+"
+                sum += if (plus) v else -v; shown.append(if (plus) " + " else " − ").append("${Quick.fmtPublic(v)} $code")
+            }
+            val calc = "$shown = ${Quick.fmtPublic(sum)} $code"
+            val tab = src() ?: return Answer("$calc\n\n_Kurz $code offline neznám${if (t.airgap) " (režim Bez sítě)" else ""} – napiš ho a přepočtu na koruny._",
+                name, Source.VYPOCET, "kombinace dovedností: výpočet v $code, kurz ČNB není k dispozici")
+            val czk = cz.axiom.vega.calc.CnbRates.convert(tab, sum, code, "CZK") ?: return null
+            return Answer("$calc = ${Quick.fmtPublic(Math.round(czk * 100) / 100.0)} CZK\n\n_(kurz ČNB k ${tab.date}; je to referenční fixing, v bance bývá o pár procent horší)_",
+                name, Source.KURZ, "kombinace dovedností: výpočet sečetl částky v $code, kurz ČNB je převedl na koruny")
+        }
+    }
+
     /** Pozdravy, poděkování, otázky na VEGA, povely („/new“, „co umíš“) – jen bez modelu; s modelem je to jeho rozhovor. */
     private val smallTalk = object : Skill {
         override val name = "malé řeči"
         override fun answer(t: Turn) = if (!t.noModel) null else SmallTalk.answer(t.text, t.airgap)?.let { Answer(it, name, Source.MALE_RECI, "bez modelu: známá věta nebo otázka na VEGA") }
     }
 
-    /** Pořadí je jediné a popsané: vysvětlení (jen na „proč?“ po odpovědi jádra), výpis v měně (kombinace výpis + kurz, K6), výpis (jen s tabulkou z této konverzace), export výpisu (akce, vykoná aplikace), paměť (vlastní údaj má přednost), navazující otázka (jen s předchozí zprávou), důkazy (≥ 2 doklady), samoúprava a rozšíření (akce, jen s GitHubem / v projektu), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), kurz ČNB (jen se zdrojem kurzů, před kalkulačkou), součin, bod zvratu, tarif, uložení odpovědi jako dokumentu a export výsledku (před routerem), pak výpočty, nakonec malé řeči (jen bez modelu). */
-    val skills: List<Skill> = listOf(explain, statementInCurrency, statement, export, memory, followUp, evidence, selfUpdate, extension, phone, digest, rate, product, breakEven, tariff, document, resultExport, quick, smallTalk)
+    /** Pořadí je jediné a popsané: vysvětlení (jen na „proč?“ po odpovědi jádra), výpis v měně (kombinace výpis + kurz, K6), výpis (jen s tabulkou z této konverzace), export výpisu (akce, vykoná aplikace), paměť (vlastní údaj má přednost), navazující otázka (jen s předchozí zprávou), důkazy (≥ 2 doklady), samoúprava a rozšíření (akce, jen s GitHubem / v projektu), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), výpočet v měně (K6: součet + kurz), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), kurz ČNB (jen se zdrojem kurzů, před kalkulačkou), součin, bod zvratu, tarif, uložení odpovědi jako dokumentu a export výsledku (před routerem), pak výpočty, nakonec malé řeči (jen bez modelu). */
+    val skills: List<Skill> = listOf(explain, statementInCurrency, statement, export, memory, followUp, evidence, selfUpdate, extension, phone, digest, calcInCurrency, rate, product, breakEven, tariff, document, resultExport, quick, smallTalk)
 
     /** [only] = jen vybrané dovednosti (před routerem běží jen „navazující otázka“, ať se nemění směrování ostatních zpráv). */
     /** [onError] = pád dovednosti (K5): obrat pokračuje další dovedností, ale pád se ohlásí (deník), neztratí se. */
