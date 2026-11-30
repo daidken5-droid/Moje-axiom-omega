@@ -388,6 +388,10 @@ object Mind {
             Regex("^a (?:na |za )?($N) (let|roku|rok|mesic\\w*)$").find(f)?.let { m -> rep("\\b(na|za) $N (let|roku|rok|měsíc\\w*|mesic\\w*)", "na ${m.groupValues[1]} ${m.groupValues[2].replace("mesic", "měsíc")}") }
             Regex("^a (krat|deleno|plus|minus|x|\\*) ($N)$").find(f)?.let { m -> Regex("(krát|krat|×|x|\\*|děleno|deleno|/|plus|\\+|minus|−|-)\\s*($N)", RegexOption.IGNORE_CASE).findAll(prev).lastOrNull()?.let { mm ->
                 out += prev.replaceRange(mm.groups[2]!!.range, m.groupValues[2]) } }
+            // „a v dolarech?“ po „100 eur na koruny“: změna cílové (poslední) měny v předchozí otázce
+            Regex("^a (?:v|ve|na|do) (eur\\w*|dolar\\w*|usd|libr\\w*|liber|gbp|frank\\w*|chf|zlot\\w*|pln|korun\\w*|kc|czk)$").find(f)?.let { m ->
+                Regex("(eur\\w*|dolar\\w*|usd|libr\\w*|liber|gbp|frank\\w*|chf|zlot\\w*|pln|korun\\w*|kč|kc|czk)", RegexOption.IGNORE_CASE).findAll(prev).lastOrNull()?.let { mm ->
+                    out += prev.replaceRange(mm.range, m.groupValues[1]) } }
             Regex("^a do (.+)$").find(f)?.let { _ -> Regex("\\bdo (.+)$", RegexOption.IGNORE_CASE).find(prev)?.let { mm -> out += prev.substring(0, mm.range.first) + orig.trim().removePrefix("a ").removePrefix("A ").trimEnd('?', '!', '.') } }
             Regex("^a ($N)(?: ?([a-z]{1,4}))?$").find(f)?.let { m -> Regex("($N)(\\s*[a-zA-Zčšžřůúýáíéěňťď]{1,4}\\b)?").find(prev)?.let { mm ->
                 out += prev.replaceRange(mm.range, m.groupValues[1] + (if (m.groupValues[2].isNotEmpty()) " " + m.groupValues[2] else mm.groupValues[2])) } }

@@ -362,4 +362,11 @@ class MindTest {
         // bez posledního navazujícího rozhodnutí se nic nedomýšlí
         assertTrue((Mind.decide(Mind.Turn("a 25 %?", now, prev = "a 20 %?")) as? Mind.Answer)?.skill != "navazující výpočet")
     }
+
+    /** K4: „a v dolarech?“ po „100 eur na koruny“ – změna cílové měny (poslední kandidát sondy navazování). */
+    @Test fun followUpCalculationSwapsTargetCurrency() {
+        val cnb = cz.axiom.vega.calc.CnbRates.parse("27.11.2026 #230\nzemě|měna|množství|kód|kurz\nEMU|euro|1|EUR|25,000\nUSA|dolar|1|USD|20,000\n")
+        val a = assertIs<Mind.Answer>(Mind.decide(Mind.Turn("a v dolarech?", now, prev = "100 eur na koruny", rates = { cnb })))
+        assertTrue(a.text.replace('\u00A0', ' ').startsWith("100 EUR = 125 USD"), a.text)
+    }
 }
