@@ -313,4 +313,12 @@ class MindTest {
         // běžné věty se slovem „kde mám“ nejsou hledání v souborech
         assertTrue(intent("kde mám koupit dobrý kávovar") !is cz.axiom.vega.core.Router.Intent.Tool)
     }
+
+    /** Sonda routeru 30. 11.: „pusť nějakou hudbu“ (rada k akci telefonu – dřív rozhovor) a „kolik zaplatím za elektřinu 3000 kWh po 6 Kč“ (součin – dřív rozhovor). */
+    @Test fun phoneMusicAndUnitPriceProduct() {
+        assertEquals("telefon", (Mind.decide(Mind.Turn("pusť nějakou hudbu", now)) as? Mind.Answer)?.skill)
+        val a = assertIs<Mind.Answer>(Mind.decide(Mind.Turn("kolik zaplatím za elektřinu 3000 kWh po 6 Kč", now)))
+        assertTrue(a.text.replace('\u00A0', ' ').contains("3 000 kWh × 6 Kč = 18 000 Kč"), a.text)
+        assertTrue((Mind.decide(Mind.Turn("kolik stojí 12 litrů po 38,90 Kč", now)) as Mind.Answer).text.replace('\u00A0', ' ').contains("466,8 Kč"))
+    }
 }

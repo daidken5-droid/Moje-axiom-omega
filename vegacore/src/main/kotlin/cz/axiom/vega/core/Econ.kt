@@ -151,6 +151,13 @@ object Econ {
     /** „Kolik je 12 × 250 Kč?“ → „3 000 Kč“ (jednotka zůstane). */
     fun simpleProduct(raw: String): String? {
         val t = f(raw)
+        // „kolik zaplatím za elektřinu 3000 kWh po 6 Kč“, „kolik stojí 12 litrů po 38,90 Kč“ – množství × jednotková cena (sonda 30. 11.)
+        Regex("^kolik (?:zaplatim|stoji|bude stat|to bude|dam|vyjde)\\b.*?$NUM\\s*(kwh|mwh|ks|kus\\w*|kg|g|l|litr\\w*|m|metr\\w*|hodin\\w*|h|m3|kubik\\w*|den|dni|dnu|noc[i]?)\\s+po\\s+$NUM\\s*(kc|korun\\w*)\\s*\\??$").find(t.trim())?.let { m ->
+            val q = num(m.groupValues[1]) ?: return null; val p = num(m.groupValues[3]) ?: return null
+            fun fm(v: Double) = CzNum.format(v, if (v % 1.0 == 0.0) 0 else 2).replace(' ', ' ')
+            val unit = when (val u = m.groupValues[2]) { "kwh" -> "kWh"; "mwh" -> "MWh"; "m3" -> "m³"; else -> u }
+            return "${fm(q)} $unit × ${fm(p)} Kč = ${fm(q * p)} Kč"  // postup, ať je vidět, z čeho se počítalo
+        }
         val m = Regex("^(?:kolik je|kolik dela|spocitej|vypocitej)?\\s*$NUM\\s*(kc|korun|eur|€|\\$|usd)?\\s*[x×*·]\\s*$NUM\\s*(kc|korun|eur|€|\\$|usd|ks|kusu)?\\s*\\??$").find(t.trim()) ?: return null
         val a = num(m.groupValues[1]) ?: return null; val b = num(m.groupValues[3]) ?: return null
         val unit = (m.groupValues[2].ifBlank { m.groupValues[4] }).let { when (it) { "kc", "korun" -> " Kč"; "eur", "€" -> " €"; "$", "usd" -> " USD"; else -> "" } }

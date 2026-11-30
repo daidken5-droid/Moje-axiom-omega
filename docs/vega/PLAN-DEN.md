@@ -556,4 +556,4 @@ Zbývající Pass (kandidáti, nové funkce jen když zacelí mezeru v hlavní c
 ### Sonda routeru 30. 11. dopoledne – 40 laických vět přes jádro s routerem
 Opraveno (hlavní cesta „Moje dokumenty“): „najdi mi v dokumentech nájemní smlouvu“, „kde mám tu fakturu od Alzy“ šly do rozhovoru (pojistka HOW_TO
 brala „kde…?“ jako dotaz) → hledání v místních dokumentech; „zpracuj výpis z banky“ bez přílohy šlo do webové rešerše → nástroj na výpis (požádá o soubor).
-Kandidáti (beze změny): „pusť nějakou hudbu“ → rozhovor místo rady k akci telefonu; „kolik zaplatím za elektřinu 3000 kWh po 6 Kč“ → rozhovor (výpočet).
+Kandidáti vyřešeni v 10:17: „pusť nějakou hudbu“ → rada k akci telefonu; „kolik zaplatím za elektřinu 3000 kWh po 6 Kč“ → součin s postupem (3 000 kWh × 6 Kč = 18 000 Kč).
