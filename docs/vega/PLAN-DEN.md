@@ -546,3 +546,9 @@ Telefon: **NEOVĚŘENO** – nic z noci neprošlo telefonem. Hlavně ověřit: �
 Priorita podle pokynu 29. 11.: kognitivní jádro (K3 router jako poslední dovednost, K6 další kombinace) a soudržnost (P1, P2, P3, P7) před rotací.
 Výchozí měřítka dne (`cohesion.cjs`): Soudržnost: 4 akcí z víc míst (pick: úvod + „+“; findDocs: úvod + „+“; nfc: „+“ + Hardware; settings: menu + Kdo odpovídá), přepínač Bez sítě 1×, ruční kopie normalizace 0, rozhodovací místa v Ops 2 (cíl 2), volání jádra 2 (cíl 2), nástroje 18.
 CI ráno: #367 zelené (uzávěrka noci), Kotlin 570/0, UI 6/6.
+
+### Sonda 30. 11. ráno – 50 laických formulací přes kognitivní jádro (bez modelu)
+38 správně přesně, 0 chybně, 12 propuštěno dál (Pass → model / „nevím“). Opraveno: „20 dolarů je kolik korun“ (slovosled kurzu).
+Zbývající Pass (kandidáti, nové funkce jen když zacelí mezeru v hlavní cestě): čas v jiném městě, „17 % DPH z 1 000“ (jiná sazba),
+°C → °F, „kolikátý den v roce“, věk v roce X, galon → l, „25 eur plus 10 eur v korunách“, cena za kus × počet, čísla slovy („dvanáct krát dvanáct“,
+„sto děleno čtyřmi“, „polovina z tisíce“). Návrh (soudržnost): čísla slovy jako jeden společný převod před kalkulačkou (Text), ne nová dovednost.

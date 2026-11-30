@@ -76,9 +76,9 @@ object CnbRates {
         return if (from == to) null else Query(value, from, to, m.groupValues[2])
     }
 
-    /** Jen cizí měna bez cíle (scan S38): „kolik je 20 liber“, „50 usd“, „100 € kolik Kč“, „kurz eura“, „kolik stojí euro“ → na koruny. */
+    /** Jen cizí měna bez cíle (scan S38; 30. 11. i slovosled „20 dolarů je kolik korun“): „kolik je 20 liber“, „50 usd“, „100 € kolik Kč“, „kurz eura“, „kolik stojí euro“ → na koruny. */
     private fun foreignOnly(t: String, cur: String): Query? {
-        val a = Regex("^(?:kolik (?:je|dela|to je) |preved |prevod |spocitej |prepocitej )?(\\d[\\d ]*(?:[.,]\\d+)?)\\s*$cur(?:\\s+(?:kolik|v kolika|za kolik)(?: (?:je to|to je|dela|to dela))?(?: (?:v |ve |na )?(?:kc|korun\\w*|czk))?)?$").find(t)
+        val a = Regex("^(?:kolik (?:je|dela|to je) |preved |prevod |spocitej |prepocitej )?(\\d[\\d ]*(?:[.,]\\d+)?)\\s*$cur(?:\\s+(?:je |to je |dela |to dela )?(?:kolik|v kolika|za kolik)(?: (?:je to|to je|dela|to dela))?(?: (?:v |ve |na )?(?:kc|korun\\w*|czk))?)?$").find(t)
         val (v, w) = if (a != null) (a.groupValues[1].replace(" ", "").replace(',', '.').toDoubleOrNull() ?: return null) to a.groupValues[2]
             else Regex("^(?:jaky je |aktualni |dnesni )?kurz $cur(?: (?:dnes|ted|ke korune|v korunach|na koruny))?$|^kolik (?:stoji|je|dela) (?:jedno |jeden |jedna |1 )?$cur(?: (?:v korunach|dnes|ted))?$").find(t)
                 ?.let { r -> 1.0 to (r.groupValues[1].ifEmpty { r.groupValues[2] }) } ?: return null

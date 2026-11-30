@@ -234,4 +234,11 @@ class MindTest {
         assertEquals(listOf("kurz: výpadek sítě"), seen)
         assertTrue((d as? Mind.Answer)?.skill != "kurz", "po pádu rozhodne další dovednost")
     }
+
+    /** Sonda 30. 11. (laické dotazy přes jádro): „20 dolarů je kolik korun“ – slovosled „X měny JE kolik korun“ kurz nepoznal (Pass → model). */
+    @Test fun rateWordOrderIsKolik() {
+        val cnb = cz.axiom.vega.calc.CnbRates.parse("27.11.2026 #230\nzemě|měna|množství|kód|kurz\nUSA|dolar|1|USD|20,000\nEMU|euro|1|EUR|25,000\n")
+        for ((q, want) in listOf("20 dolarů je kolik korun" to "20 USD = 400 CZK", "50 eur to je kolik v korunách?" to "50 EUR = 1 250 CZK", "10 eur dělá kolik Kč" to "10 EUR = 250 CZK"))
+            assertTrue((Mind.decide(Mind.Turn(q, now, rates = { cnb })) as? Mind.Answer)?.text?.replace('\u00A0', ' ')?.startsWith(want) == true, q)
+    }
 }
