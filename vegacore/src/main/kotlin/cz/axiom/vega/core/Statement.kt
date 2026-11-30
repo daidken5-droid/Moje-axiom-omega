@@ -326,7 +326,7 @@ object Statement {
         Regex("potravin|nakup(y)? jidla|obchod|supermarket|albert|lidl|billa|tesco|kaufland") to listOf("Potraviny"),
         Regex("restaura|kavarn|kafe|obed|vecer[ie] venku|dovaz|wolt|foodora") to listOf("Restaurace a kavárny"),
         Regex("benzin|naft|palivo|tankov|auto|doprav|jizdenk|mhd|vlak|bus|taxi|bolt|uber|parkov") to listOf("Doprava a palivo"),
-        Regex("najem|bydlen|energi|elektri|plyn|vod[ua]|cez|zaloh") to listOf("Bydlení a energie"),
+        Regex("najem|najm|bydlen|energi|elektri|plyn|vod[ua]|cez|zaloh") to listOf("Bydlení a energie"),
         Regex("\\blek|lekarn|zdravi|doktor|lekar|drogeri") to listOf("Zdraví a drogerie"),
         Regex("telefon|mobil|internet|tarif") to listOf("Telefon a internet"),
         Regex("predplat|netflix|spotify|streaming|aplikac") to listOf("Předplatné a digitální"),
@@ -413,6 +413,18 @@ object Statement {
             if (spent.isEmpty()) return "Ve výpisu$per nejsou žádné výdaje."
             return "Největší platby$per:\n" + spent.sortedBy { it.third }.take(5).joinToString("\n") { (d, desc, v) ->
                 "• ${CzNum.format(v)} Kč – ${desc.take(50).ifBlank { "bez popisu" }} (${d.split('-').let { p -> if (p.size == 3) "${p[2].toInt()}. ${p[1].toInt()}." else d }})" } + "\n_Z tabulky výpisu, bez modelu._"
+        }
+        // „mimo jídlo / kromě Netflixu / bez nájmu“ → všechno OSTATNÍ (dřív vracelo právě tu vyloučenou část – opačný význam)
+        Regex("\\b(mimo|krome|bez)\\s+(\\p{L}{3,})").find(q)?.let { m ->
+            val w = m.groupValues[2]
+            val stem = if (w.length >= 5) w.take(maxOf(4, w.length - 2)) else w
+            val cats = SPEND_WORDS.filter { it.first.containsMatchIn(w) }.flatMap { it.second }.toSet()
+            val rx = Regex("\\b" + Regex.escape(stem))
+            val out = spent.filter { (_, d, _) -> categoryOf(d) in cats || rx.containsMatchIn(cz.axiom.vega.base.Text.fold(d).lowercase()) }
+            if (out.isEmpty() && cats.isEmpty()) return@let  // neznámé slovo – nic nevylučuji, rozhodne zbytek
+            val rest = spent.filterNot { r -> out.any { it === r } }
+            return "Mimo „$w“ jsi$per utratil **${CzNum.format(rest.sumOf { it.third })} Kč** (${plat(rest.size)}); vynecháno ${CzNum.format(out.sumOf { it.third })} Kč (${plat(out.size)})." +
+                "\n_Spočítáno z tabulky výpisu, bez modelu – kategorie podle obchodníka v popisu._"
         }
         // „kolik jsem utratil v Lidlu / za Netflix / u Alzy“ → platby, jejichž popis obsahuje toho obchodníka (přednost před kategorií)
         val stop = setOf("mesic", "mesici", "celkem", "dohromady", "jidlo", "jidla", "potraviny", "obchode", "obchodech", "kartou", "hotovost", "tom", "tomhle", "tohle", "to", "ten", "tento", "tenhle", "co", "nej", "cem", "mne", "mi", "me", "sebe")

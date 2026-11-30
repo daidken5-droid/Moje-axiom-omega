@@ -15,4 +15,12 @@ class MerchantQueryTest {
         // neznámé zůstává modelu
         org.junit.Assert.assertEquals("null", a("kolik jsem utratil za ponožky"))
     }
+    /** Noc 30. 11.: „mimo jídlo / kromě Netflixu / bez nájmu“ vracelo právě tu VYLOUČENOU část (opačný význam). */
+    @Test fun exclusionMeansEverythingElse() {
+        a("kolik jsem utratil mimo jídlo").let { assertTrue(it, it.contains("**−16 418,00 Kč**") && it.contains("4 platby") && !it.contains("−1 200,50 Kč**")) }
+        a("kolik jsem utratil kromě Netflixu").let { assertTrue(it, it.contains("**−17 100,50 Kč**") && it.contains("4 platby")) }
+        a("kolik jsem v listopadu utratil bez nájmu").let { assertTrue(it, it.contains("listopad 2026") && it.contains("**−3 859,50 Kč**") && it.contains("3 platby")) }
+        // bez vyloučení beze změny
+        a("kolik jsem utratil za jídlo").let { assertTrue(it, it.contains("−1 200,50 Kč**")) }
+    }
 }
