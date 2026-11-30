@@ -31,6 +31,9 @@ object NewsAlarms {
         val l = now.withZoneSameInstant(News.ZONE)
         return if (l.toLocalTime() < java.time.LocalTime.of(5, 30)) l.toLocalDate() else l.toLocalDate().plusDays(1)
     }
+    /** Den dalšího přehledu po ÚSPĚCHU: den po aktuálním okně (30. 11.: dřív nextDay – v 05:20–05:30 vracel dnešek, úloha běžela dokola). */
+    fun dayAfterSuccess(now: ZonedDateTime = ZonedDateTime.now(News.ZONE)): LocalDate =
+        java.time.LocalDateTime.ofInstant(News.window(now).second, News.ZONE).toLocalDate().plusDays(1)
     fun at(day: LocalDate, minute: Int): Long = day.atTime(5, minute).atZone(News.ZONE).toInstant().toEpochMilli()
 
     private fun pi(ctx: Context, action: String, day: LocalDate, attempt: Int = 0): PendingIntent =
@@ -164,7 +167,7 @@ class NewsJob : android.app.job.JobService() {
             finally {
                 jobFinished(params, again)
                 // úloha na další den (pravidelná úloha by se v Doze posouvala; jednorázová se vždy naplánuje znovu)
-                if (!again) runCatching { NewsAlarms.scheduleJob(app, Settings(app).newsEnabled, NewsAlarms.nextDay(), ZonedDateTime.now(News.ZONE), replace = true) }
+                if (!again) runCatching { NewsAlarms.scheduleJob(app, Settings(app).newsEnabled, NewsAlarms.dayAfterSuccess(), ZonedDateTime.now(News.ZONE), replace = true) }
             }
         }.start()
         return true

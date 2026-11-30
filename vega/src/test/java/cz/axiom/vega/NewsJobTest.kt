@@ -46,4 +46,15 @@ class NewsJobTest {
         assertTrue(NewsAlarms.notifyOnce(ctx, o, d2, Ops.NewsResult(false, "nešlo stáhnout", null)))
         assertTrue(NewsAlarms.notifyOnce(ctx, o, d2, Ops.NewsResult(true, "2 témata", "c2")))
     }
+
+    /** Rotace 30. 11.: úloha, která doběhne v 05:20–05:30, se přeplánovala na DNEŠEK (nextDay před 05:30 = dnes) se zpožděním 0 → běžela dokola do 05:30. */
+    @Test fun successfulJobReschedulesForTomorrowNotToday() {
+        val z = cz.axiom.vega.news.News.ZONE
+        val at0525 = LocalDateTime.parse("2026-11-30T05:25:00").atZone(z)
+        assertEquals(java.time.LocalDate.of(2026, 12, 1), NewsAlarms.dayAfterSuccess(at0525))
+        assertEquals(java.time.LocalDate.of(2026, 12, 1), NewsAlarms.dayAfterSuccess(LocalDateTime.parse("2026-11-30T21:00:00").atZone(z)))
+        NewsAlarms.scheduleJob(ctx, true, NewsAlarms.dayAfterSuccess(at0525), at0525, replace = true)
+        val j = js.allPendingJobs.first { it.id == NewsAlarms.JOB_ID }
+        assertTrue("další běh až zítra v 05:20, ne hned: ${j.minLatencyMillis}", j.minLatencyMillis >= 23 * 3600_000L)
+    }
 }

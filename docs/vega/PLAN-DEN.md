@@ -570,3 +570,5 @@ Sonda výtahu bez modelu (13:17): **nález** – do vět přehledu se dostávaly
 najdete v článku“, „Sledujte nás na Facebooku“) a datum se trhalo („od 1., 2027“). Opraveno v `News.extract` / `News.sentences`.
 Hlavní cesta „Každý den“ z chatu (13:47): **mezera** – „co je nového“, „ukaž ranní přehled“, „zprávy“ šly k modelu bez živých dat (bez modelu „potřebuji model“).
 Teď dovednost jádra „přehled zpráv“ (akce ShowNews): dnešní hotový přehled, jinak sestavení stejným kódem jako ráno (RSS bez modelu).
+Plánování přehledu (14:17): **nález** – pojistná úloha `NewsJob`, která doběhla v 05:20–05:30, se po úspěchu přeplánovala na dnešek se zpožděním 0
+(`nextDay` před 05:30 = dnes) → běžela dokola do 05:30 (buzení, baterie). Opraveno `NewsAlarms.dayAfterSuccess` (den po aktuálním okně).
