@@ -212,6 +212,29 @@ object Mind {
             ?.let { Answer(it, name, Source.VYPIS, "dotaz na útraty nad výpisem zpracovaným v této konverzaci") }
     }
 
+    /** K6 – paměť jako vstup pro výpočet: „kolik mi bude v roce 2040 / za 5 let?“ z uloženého věku nebo roku narození. */
+    private val ageFromMemory = object : Skill {
+        override val name = "věk z paměti"
+        private val ask = Regex("^kolik mi bude (?:v roce (\\d{4})|za (\\d{1,3}) (?:let|roku|rok))$")
+        override fun answer(t: Turn): Answer? {
+            val recall = t.recall ?: return null
+            val m = ask.find(cz.axiom.vega.base.Text.query(t.text)) ?: return null
+            val year = t.now.year
+            val target = m.groupValues[1].toIntOrNull() ?: (year + (m.groupValues[2].toIntOrNull() ?: return null))
+            val mem = recall("kolik je mi let") ?: return null
+            val quote = Regex("„([^“]+)“").find(mem)?.groupValues?.get(1)
+                ?: return Answer(mem, name, Source.PAMET, "věk ani rok narození nejsou v paměti")  // poctivě: jak ho uložit
+            val q = cz.axiom.vega.base.Text.norm(quote)
+            val born = Regex("\\b(19\\d{2}|20\\d{2})\\b").find(q)?.value?.toInt()
+            val age = Regex("(\\d{1,3}) (?:let|roku|rok)").find(q)?.groupValues?.get(1)?.toInt()
+            val (text, how) = when {
+                born != null -> "V roce $target ti bude ${target - born} (narozen/a $born; před narozeninami o rok méně)." to "rok narození z paměti + výpočet"
+                age != null -> "V roce $target ti bude asi ${age + target - year} (dnes $age + ${target - year})." to "věk z paměti + výpočet"
+                else -> return null }
+            return Answer("$text\n_Podle paměti: „$quote“; spočítáno v telefonu, bez modelu._", name, Source.PAMET, "kombinace dovedností: $how")
+        }
+    }
+
     /** „ulož pohyby / kategorie / pravidelné platby do Excelu“ nad výpisem z této konverzace (dřív Ops.exportFollowUp). Obecné „ulož to“ sem nepatří. */
     private val export = object : Skill {
         override val name = "export"
@@ -420,7 +443,7 @@ object Mind {
     }
 
     /** Pořadí je jediné a popsané: vysvětlení (jen na „proč?“ po odpovědi jádra), výpis v měně (kombinace výpis + kurz, K6), výpis (jen s tabulkou z této konverzace), export výpisu (akce, vykoná aplikace), paměť (vlastní údaj má přednost), navazující otázka (jen s předchozí zprávou), důkazy (≥ 2 doklady), samoúprava a rozšíření (akce, jen s GitHubem / v projektu), výtah (jen bez modelu, před výpočty – „shrň: 2 + 2 …“ je výtah), výpočet v měně (K6: součet + kurz), rada k akci telefonu (jinak by „zavolej v 7“ šlo do výpočtu času), kurz ČNB (jen se zdrojem kurzů, před kalkulačkou), součin, bod zvratu, tarif, uložení odpovědi jako dokumentu a export výsledku (před routerem), pak výpočty, pak malé řeči (jen bez modelu), nakonec router záměrů (jen s kontextem routeru) – i rozhovor s modelem je jeho záměr. */
-    val skills: List<Skill> = listOf(explain, statementInCurrency, resultInCurrency, statement, export, memory, followUp, evidence, selfUpdate, extension, phone, digest, calcInCurrency, rate, product, breakEven, tariff, document, resultExport, quick, smallTalk, router)
+    val skills: List<Skill> = listOf(explain, statementInCurrency, resultInCurrency, statement, export, memory, ageFromMemory, followUp, evidence, selfUpdate, extension, phone, digest, calcInCurrency, rate, product, breakEven, tariff, document, resultExport, quick, smallTalk, router)
 
     /** [only] = jen vybrané dovednosti (před routerem běží jen „navazující otázka“, ať se nemění směrování ostatních zpráv). */
     /** [onError] = pád dovednosti (K5): obrat pokračuje další dovedností, ale pád se ohlásí (deník), neztratí se. */

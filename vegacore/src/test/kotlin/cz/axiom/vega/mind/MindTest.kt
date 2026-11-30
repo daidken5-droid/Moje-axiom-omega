@@ -22,7 +22,7 @@ class MindTest {
         listOf("napiš mi e-mail šéfovi", "co je CV", "Operation Prato").forEach { assertEquals(Mind.Pass, Mind.decide(Mind.Turn(it, now)), it) }
     }
 
-    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("vysvětlení", "výpis v měně", "výsledek v měně", "výpis", "export", "paměť", "navazující otázka", "důkazy", "samoúprava", "rozšíření", "telefon", "výtah", "výpočet v měně", "kurz", "součin", "bod zvratu", "tarif", "dokument", "export výsledku", "rychlé výpočty", "malé řeči", "záměr"), Mind.skills.map { it.name })
+    @Test fun orderIsSingleAndDescribed() = assertEquals(listOf("vysvětlení", "výpis v měně", "výsledek v měně", "výpis", "export", "paměť", "věk z paměti", "navazující otázka", "důkazy", "samoúprava", "rozšíření", "telefon", "výtah", "výpočet v měně", "kurz", "součin", "bod zvratu", "tarif", "dokument", "export výsledku", "rychlé výpočty", "malé řeči", "záměr"), Mind.skills.map { it.name })
 
     /** K3: malé řeči jen bez modelu – s modelem „ahoj“ patří rozhovoru s modelem. */
     @Test fun smallTalkOnlyWithoutModel() {
@@ -288,5 +288,18 @@ class MindTest {
         assertTrue(a.text.replace('\u00A0', ' ').contains("360 Kč ≈ **14,4 EUR**"), a.text)
         // předchozí výsledek bez korun = nic se nevymýšlí
         assertTrue((Mind.decide(Mind.Turn("a v eurech?", now, prev = "kolik je 7 krát 8", rates = { cnb })) as? Mind.Answer)?.skill != "výsledek v měně")
+    }
+
+    /** K6 – paměť jako vstup pro výpočet: „kolik mi bude v roce 2040?“ z uloženého „Je mi 36 let“ / „Narodil jsem se 1990“ (dřív Pass → model, který věk nezná). */
+    @Test fun ageFromMemoryCombinesMemoryAndCalc() {
+        val age: (String) -> String? = { q -> if (q.contains("kolik je mi")) "Podle paměti: „Je mi 36 let“. Změníš to větou „pamatuj si, že …“." else null }
+        val a = assertIs<Mind.Answer>(Mind.decide(Mind.Turn("kolik mi bude v roce 2040?", now, recall = age)))
+        assertEquals("věk z paměti", a.skill); assertTrue(a.text.contains("50") && a.text.contains("Je mi 36 let"), a.text)
+        assertTrue((Mind.decide(Mind.Turn("kolik mi bude za 5 let", now, recall = age)) as Mind.Answer).text.contains("41"))
+        val born: (String) -> String? = { q -> if (q.contains("kolik je mi")) "Podle paměti: „Narodil jsem se v roce 1990“." else null }
+        assertTrue((Mind.decide(Mind.Turn("kolik mi bude v roce 2040", now, recall = born)) as Mind.Answer).text.contains("50"))
+        // věk neuložen → poctivě, jak ho uložit (nic se nevymýšlí)
+        val none: (String) -> String? = { "To zatím nevím – neřekl/a jsi mi to. Stačí napsat třeba „pamatuj si, že je mi … let“ a budu to vědět." }
+        assertTrue((Mind.decide(Mind.Turn("kolik mi bude za 5 let", now, recall = none)) as Mind.Answer).text.startsWith("To zatím nevím"))
     }
 }
