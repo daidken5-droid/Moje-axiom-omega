@@ -10,7 +10,10 @@ import kotlinx.serialization.json.Json
  * a doloží rozhodujícím výpočtem. Parametry se ukládají k projektu (rozsah platnosti) a opravují se jednotlivě.
  */
 object Econ {
-    private fun f(s: String) = Text.fold(s).lowercase()
+    /** Normalizace pro všechny dotazy Econ. Číselné řetězce delší než 15 číslic nejsou částka (num() je stejně odmítne) – pryč dřív,
+     *  než po nich začnou regexy NUM/near() kvadraticky couvat; totéž pro nesmyslně dlouhé „slovo“ (fuzz jádra 30. 11.: „8000“×400 = 1,4 s v dovednosti „bod zvratu“). */
+    private fun f(s: String) = Text.fold(s).lowercase().replace(LONG_DIGITS, " ")
+    private val LONG_DIGITS = Regex("\\d{16,}|\\p{L}{41,}")  // + „slovo“ delší než 40 písmen (fixnífixní… – \\w* v klíčových slovech couvá stejně)
     private const val NUM = "(-?\\d{1,3}(?:[  .]\\d{3})+(?:,\\d+)?|-?\\d+(?:[,.]\\d+)?)"
     fun num(s: String): Double? = s.replace(Regex("[  ]"), "").let { t -> if (Regex("^-?\\d{1,3}(\\.\\d{3})+$").matches(t)) t.replace(".", "") else t }.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && kotlin.math.abs(it) < 1e12 }
     fun kc(v: Double): String = CzNum.format(v, if (v % 1.0 == 0.0) 0 else 2).replace(' ', ' ') + " Kč"
