@@ -345,7 +345,7 @@ object Statement {
         val q = cz.axiom.vega.base.Text.fold(raw).lowercase()
         // eliptická navazující otázka („a v říjnu?“, „a za benzín?“, „a kolik za jídlo?“) → doplnit podle PŘEDCHOZÍ otázky k výpisu
         if (prev != null) {
-            val e = Regex("^a (?:co |kolik |jak )?((?:v|ve|za|u|na|v lidlu|minul|tento|tenhle|celkem|co |prijmy|vydaje)\\b.*)$").find(q.trim().trimEnd('?', '!', '.'))
+            val e = Regex("^a (?:co |kolik |jak )?((?:v|ve|za|u|na|o|mimo|krome|bez|v lidlu|minul\\w*|predchozi|tento|tenhle|celkem|co |prijmy|vydaje)\\b.*)$").find(q.trim().trimEnd('?', '!', '.'))
             if (e != null && q.split(' ').size <= 7 && spendQuery(t, prev) != null) {
                 val p = cz.axiom.vega.base.Text.fold(prev).lowercase()
                 val kind = when {
@@ -354,7 +354,7 @@ object Statement {
                     Regex("nejvetsi (platb|jednotliv|castk)|nejdrazsi|co jsem (nejvic|nejvice)").containsMatchIn(p) -> "jaka byla nejvetsi platba"
                     Regex("(za|na) co\\b.{0,24}\\b(nejvic|nejvice)").containsMatchIn(p) -> "za co utracim nejvic"
                     else -> "kolik jsem utratil" }
-                return spendQuery(t, "$kind ${e.groupValues[1]}")
+                return spendQuery(t, "$kind ${e.groupValues[1]}" + carried(p, e.groupValues[1]))
             }
         }
         if (!t.headers.any { cz.axiom.vega.base.Text.fold(it).lowercase().startsWith("castk") }) return null
@@ -486,6 +486,23 @@ object Statement {
         val sum = hit.sumOf { CzNum.parse(it[1], false) ?: 0.0 }; val n = hit.sumOf { it[2].toInt() }
         return "Za ${want.joinToString(" a ") { it.lowercase() }}$per jsi utratil **${CzNum.format(sum)} Kč** (${plat(n)}" +
             (if (hit.size > 1) ": " + hit.joinToString(", ") { "${it[0].lowercase()} ${it[1]} Kč" } else "") + ").\n_Podle obchodníka v popisu, bez modelu – část plateb může být v „Ostatní“._"
+    }
+    /* Navazující otázka („a v říjnu?“, „a o víkendu?“, „a mimo jídlo?“) převezme z předchozí každý filtr, který sama nemění:
+     * měsíc, víkend / všední dny, vyloučení, předmět („za jídlo“, „v Lidlu“). Nový filtr téhož druhu starý nahrazuje. */
+    private val FU_MONTH by lazy { Regex(MONTH_RX.joinToString("|") { it.pattern } + "|\\b(minul\\w*|predchozi|tento|tenhle|tomto|tomhle|letosni)\\s+mesic\\w*") }
+    private val FU_WEEK by lazy { Regex("$WEEKEND|$WEEKDAYS") }
+    private val FU_EXCL = Regex("\\b(mimo|krome|bez)\\s+\\p{L}{3,}")
+    private val FU_SUBJ = Regex("\\b(za|u|ve?)\\s+\\p{L}{3,}")
+    private fun carried(prev: String, part: String): String {
+        fun rest(s: String) = listOf(FU_MONTH, FU_WEEK, FU_EXCL).fold(s) { acc, rx -> rx.replace(acc, " ") }
+        val subj = { s: String -> FU_SUBJ.find(rest(s))?.value }
+        val out = buildList {
+            if (!FU_MONTH.containsMatchIn(part)) FU_MONTH.find(prev)?.let { add(it.value) }
+            if (!FU_WEEK.containsMatchIn(part)) FU_WEEK.find(prev)?.let { add(it.value) }
+            val newExcl = FU_EXCL.containsMatchIn(part); val newSubj = subj(part) != null
+            if (!newExcl && !newSubj) { FU_EXCL.find(prev)?.let { add(it.value) }; subj(prev)?.let { add(it) } }
+        }
+        return out.joinToString("") { " $it" }
     }
     private val GENERIC = listOf("jidl", "potravin", "bydlen", "najem", "najm", "energi", "elektri", "plyn", "vod", "benzin", "naft", "palivo", "doprav", "restaura", "obed", "kafe", "kav",
         "zdravi", "lek", "drogeri", "obleceni", "nakup", "telefon", "mobil", "internet", "predplat", "pojist", "det", "skol", "volny", "zabav", "kultur", "sport", "dovolen", "hotovost", "uver", "hypotek", "dan", "urad", "poplat")

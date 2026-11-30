@@ -36,4 +36,15 @@ class MerchantQueryTest {
         a("kolik jsem utratil ve všední dny").let { assertTrue(it, it.contains("ve všední dny") && it.contains("**−17 359,50 Kč**") && it.contains("5 plateb")) }
         a("kolik jsem v říjnu utratil o víkendu").let { assertTrue(it, it.contains("Ve výpisu") && it.contains("říjen 2026")) }
     }
+    /** Noc 30. 11.: krátká navazující otázka převezme z předchozí filtry, které sama nemění (měsíc, víkend, vyloučení, předmět). */
+    @Test fun followUpKeepsEarlierFilters() {
+        fun f(q: String, prev: String) = Statement.spendQuery(t, q, prev)?.replace('\u00A0', ' ')?.replace('\u202F', ' ') ?: "null"
+        f("a o víkendu?", "kolik jsem utratil v listopadu").let { assertTrue(it, it.contains("listopad 2026 o víkendu") && it.contains("**−259,00 Kč**")) }
+        f("a mimo jídlo?", "kolik jsem utratil za jídlo").let { assertTrue(it, it.contains("**−16 418,00 Kč**")) }
+        f("a v listopadu?", "kolik jsem utratil kromě Netflixu").let { assertTrue(it, it.contains("listopad 2026") && it.contains("**−16 100,50 Kč**") && it.contains("3 platby")) }
+        f("a minulý měsíc?", "kolik jsem utratil v listopadu").let { assertTrue(it, it.contains("říjen 2026") && it.contains("**−1 259,00 Kč**")) }
+        f("a v říjnu?", "kolik jsem utratil za jídlo").let { assertTrue(it, it.contains("říjen 2026") && it.contains("**−1 000,00 Kč**")) }
+        // nový filtr téhož druhu nahrazuje starý
+        f("a v říjnu?", "kolik jsem utratil v listopadu").let { assertTrue(it, it.contains("říjen 2026") && !it.contains("listopad")) }
+    }
 }
