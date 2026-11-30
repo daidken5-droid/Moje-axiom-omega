@@ -25,14 +25,18 @@ const decisionPoints = ops.filter(l => !/recall = \{/.test(l)).filter(l => /offl
 const coreCalls = ops.filter(l => /Mind\.decide\(/.test(l)).length;
 // 30. 11.: zápis rozhodnutí jádra do deníku z jednoho místa (deník + „proč?“) – ruční kopie v Ops nesmí růst
 const journalCopies = ops.filter(l => /selftune\.routed\("jádro/.test(l)).length;
+// 30. 11. noc: čtení částky „1 250,00 Kč“ (pevné / úzké mezery) v dovednostech jádra jen přes společnou funkci (MindMoney.kc)
+const mindSrc = fs.readdirSync(path.join(root, 'vegacore/src/main/kotlin/cz/axiom/vega/mind')).map(f => fs.readFileSync(path.join(root, 'vegacore/src/main/kotlin/cz/axiom/vega/mind', f), 'utf8')).join('\n');
+const amountCopies = (mindSrc.match(/u00A0\\\\u202F/g) || []).length;
 // zpomalit nástroje: nový ToolDef jen s odůvodněním v PLAN-DEN.md
 const tools = (fs.readFileSync(path.join(root, 'vegacore/src/main/kotlin/cz/axiom/vega/core/Tools.kt'), 'utf8').match(/ToolDef\("/g) || []).length;
-const BUDGET = { duplicateActions: 2, airgapSwitches: 1, foldCopies: 0, decisionPoints: 0, coreCalls: 2, journalCopies: 1, tools: 18 }; // 29. 11. – jen dolů
-console.log(`Soudržnost: ${dup.length} akcí z víc míst (${dup.map(([a, s]) => `${a}: ${s.join(' + ')}`).join('; ')}), přepínač Bez sítě ${airgapSwitches}×, ruční kopie normalizace ${foldCopies}, rozhodovací místa v Ops ${decisionPoints} (cíl 2), volání jádra ${coreCalls} (cíl 2), zápisy do deníku ${journalCopies}, nástroje ${tools}.`);
+const BUDGET = { duplicateActions: 2, airgapSwitches: 1, foldCopies: 0, decisionPoints: 0, coreCalls: 2, journalCopies: 1, amountCopies: 1, tools: 18 }; // 29. 11. – jen dolů
+console.log(`Soudržnost: ${dup.length} akcí z víc míst (${dup.map(([a, s]) => `${a}: ${s.join(' + ')}`).join('; ')}), přepínač Bez sítě ${airgapSwitches}×, ruční kopie normalizace ${foldCopies}, rozhodovací místa v Ops ${decisionPoints} (cíl 2), volání jádra ${coreCalls} (cíl 2), zápisy do deníku ${journalCopies}, čtení částky v jádře ${amountCopies}, nástroje ${tools}.`);
 assert.ok(dup.length <= BUDGET.duplicateActions, `přibyl překryv vstupů (${dup.length} > ${BUDGET.duplicateActions}) – viz SOUDRZNOST.md`);
 assert.ok(airgapSwitches <= BUDGET.airgapSwitches, `přibyl další přepínač Bez sítě (${airgapSwitches})`);
 assert.ok(foldCopies <= BUDGET.foldCopies, `přibyla ruční kopie normalizace textu (${foldCopies} > ${BUDGET.foldCopies}) – použij společnou funkci`);
 assert.ok(decisionPoints <= BUDGET.decisionPoints, `přibylo rozhodovací místo v Ops mimo jádro (${decisionPoints} > ${BUDGET.decisionPoints}) – patří do jádra (SOUDRZNOST.md K3)`);
 assert.ok(coreCalls <= BUDGET.coreCalls, `přibylo volání jádra v Ops (${coreCalls} > ${BUDGET.coreCalls}) – rozšiř kontext obratu jednoho volání (SOUDRZNOST.md K4)`);
 assert.ok(journalCopies <= BUDGET.journalCopies, `přibyla ruční kopie zápisu rozhodnutí do deníku (${journalCopies} > ${BUDGET.journalCopies}) – použij Ops.coreDone`);
+assert.ok(amountCopies <= BUDGET.amountCopies, `přibyla ruční kopie čtení částky v jádře (${amountCopies} > ${BUDGET.amountCopies}) – použij společnou funkci v MindMoney.kt`);
 assert.ok(tools <= BUDGET.tools, `přibyl nástroj (${tools} > ${BUDGET.tools}) – nové nástroje zpomalit, odůvodni v PLAN-DEN.md`);

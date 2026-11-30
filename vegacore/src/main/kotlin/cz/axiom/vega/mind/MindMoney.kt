@@ -15,6 +15,18 @@ import cz.axiom.vega.mind.Mind.Turn
 /* Dovednosti kognitivního jádra – Peníze a výpočty: kurz ČNB, kombinace s kurzem, součin, kalkulace (bod zvratu, tarif), kalkulačka a navazující výpočet.
  * Rozděleno z Mind.kt 30. 11. (504 řádků, 25 dovedností); pořadí a rozhodování zůstávají jen v Mind.skills / Mind.decide. */
 
+
+/* Společné čtení částek pro dovednosti s penězi (30. 11. noc: dřív 8 ručních kopií regexů a parsování – západka cohesion.cjs). */
+private const val NUM_SP = "\\s\\u00A0\\u202F"  // mezery v tisících: běžná, pevná, úzká
+private val BOLD_KC = Regex("\\*\\*([−-]?\\d[\\d$NUM_SP]*(?:,\\d+)?) Kč\\*\\*")
+private val PLAIN_KC = Regex("([−-]?\\d[\\d$NUM_SP]*(?:,\\d+)?) Kč")
+private val SPACES = Regex("[$NUM_SP]")
+/** „−1 250,00“ → -1250.0 (pevné i úzké mezery, typografické minus). */
+private fun kcValue(s: String): Double? = cz.axiom.vega.core.CzNum.parse(s.replace('−', '-').replace(SPACES, ""), false)
+private fun money(v: Double): String = (Math.round(v * 100) / 100.0).let { r -> cz.axiom.vega.core.CzNum.format(r, if (r % 1.0 == 0.0) 0 else 2) + " Kč" }
+private fun income(tb: cz.axiom.vega.core.Value.Table, amountCol: Int): Double =
+    tb.rows.mapNotNull { r -> r.getOrNull(amountCol)?.let { cz.axiom.vega.core.CzNum.parse(it, false) } }.filter { it > 0 }.sum()
+
 /** „100 eur na koruny“, „kurz eura“ podle dnešního lístku ČNB (dřív reflex currencyOnline v Ops). Před výpočty: kalkulačka bez kurzu by řekla „kurz neznám“. */
 internal val rate = object : Skill {
     override val name = "kurz"
@@ -74,11 +86,11 @@ internal val statementInCurrency = object : Skill {
         val head = q.substring(0, m.range.first).trim()
         val ask = if (head == "a" && t.prev != null) cz.axiom.vega.base.Text.query(t.prev) else head
         val base = statement.answer(t.copy(text = ask, prev = if (head == "a") null else t.prev)) as? Answer ?: return null  // výpis bez měny
-        val amounts = Regex("\\*\\*([−-]?\\d[\\d \\u00A0\\u202F]*(?:,\\d+)?) Kč\\*\\*").findAll(base.text).toList()  // tisíce s pevnou / úzkou mezerou
+        val amounts = BOLD_KC.findAll(base.text).toList()  // tisíce s pevnou / úzkou mezerou
         if (amounts.isEmpty()) return null
         val tab = src()
         val note = if (tab == null) "\n_" + Mind.rateUnknown(to, t.airgap, "částky nechávám v Kč.") + "_" else {
-            val conv = amounts.mapNotNull { a -> cz.axiom.vega.core.CzNum.parse(a.groupValues[1].replace('−', '-').replace(Regex("[\\s\\u00A0\\u202F]"), ""), false)?.let { v ->
+            val conv = amounts.mapNotNull { a -> kcValue(a.groupValues[1])?.let { v ->
                 cz.axiom.vega.calc.CnbRates.convert(tab, kotlin.math.abs(v), "CZK", to)?.let { "${a.groupValues[1].trimStart('−', '-')} Kč ≈ **${Quick.fmtPublic(Math.round(it * 100) / 100.0)} $to**" } } }
             if (conv.isEmpty()) return null
             "\n" + conv.joinToString(" · ") + "\n_(kurz ČNB k ${tab.date}; referenční fixing)_" }
@@ -96,8 +108,8 @@ internal val resultInCurrency = object : Skill {
         val m = ask.find(cz.axiom.vega.base.Text.query(t.text)) ?: return null
         val to = cz.axiom.vega.calc.CnbRates.code(m.groupValues[1]) ?: return null
         val base = Quick.answer(prev, t.now) ?: return null
-        val kc = Regex("([−-]?\\d[\\d \\u00A0\\u202F]*(?:,\\d+)?) Kč").findAll(base).lastOrNull() ?: return null  // výsledek = poslední částka v Kč
-        val v = cz.axiom.vega.core.CzNum.parse(kc.groupValues[1].replace('−', '-').replace(Regex("[\\s\\u00A0\\u202F]"), ""), false) ?: return null
+        val kc = PLAIN_KC.findAll(base).lastOrNull() ?: return null  // výsledek = poslední částka v Kč
+        val v = kcValue(kc.groupValues[1]) ?: return null
         val tab = src() ?: return Answer("$base\n_" + Mind.rateUnknown(to, t.airgap, "výsledek nechávám v Kč.") + "_", name, Source.VYPOCET, "navazuje na předchozí výpočet, kurz není k dispozici")
         val x = cz.axiom.vega.calc.CnbRates.convert(tab, kotlin.math.abs(v), "CZK", to) ?: return null
         return Answer("$base\n${kc.groupValues[1].trimStart('−', '-')} Kč ≈ **${Quick.fmtPublic(Math.round(x * 100) / 100.0)} $to**\n_(kurz ČNB k ${tab.date}; referenční fixing)_",
@@ -236,14 +248,13 @@ internal val statementCalc = object : Skill {
         // dotaz na útratu bez úpravy („kolik jsem utratil za jídlo“) → dovednost „výpis“
         val core = q.replace(pct, "kolik jsem utratil").replace(perDay, " ").replace(Regex(",? ?kdyz to tak pujde dal|stejnym tempem|za rok|rocne|na rok|takhle"), " ").replace(Regex("\\s+"), " ").trim()
         val base = statement.answer(t.copy(text = if (core.contains("utrat")) core else "kolik jsem utratil $core", prev = null)) as? Answer ?: return null
-        val m = Regex("\\*\\*([−-]?\\d[\\d \\u00A0\\u202F]*(?:,\\d+)?) Kč\\*\\*").find(base.text) ?: return null
-        val spent = kotlin.math.abs(cz.axiom.vega.core.CzNum.parse(m.groupValues[1].replace('−', '-').replace(Regex("[\\s\\u00A0\\u202F]"), ""), false) ?: return null)
+        val m = BOLD_KC.find(base.text) ?: return null
+        val spent = kotlin.math.abs(kcValue(m.groupValues[1]) ?: return null)
         val ai = tb.headers.indexOfFirst { cz.axiom.vega.base.Text.query(it).startsWith("castk") }.takeIf { it >= 0 } ?: return null
-        fun money(v: Double) = cz.axiom.vega.core.CzNum.format(Math.round(v * 100) / 100.0, if ((Math.round(v * 100) / 100.0) % 1.0 == 0.0) 0 else 2) + " Kč"
         val dates = tb.rows.mapNotNull { r -> r.getOrNull(0)?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() } }
         val days = if (dates.size >= 2) java.time.temporal.ChronoUnit.DAYS.between(dates.min(), dates.max()) + 1 else 0L
         val extra = when (kind) {
-            "pct" -> { val inc = tb.rows.mapNotNull { r -> r.getOrNull(ai)?.let { cz.axiom.vega.core.CzNum.parse(it, false) } }.filter { it > 0 }.sum()
+            "pct" -> { val inc = income(tb, ai)
                 if (inc <= 0) return Answer(base.text + "\nVe výpisu nejsou příjmy, procento z příjmů spočítat nejde.", name, Source.VYPIS, "kombinace: výpis bez příjmů")
                 "To je **${cz.axiom.vega.core.CzNum.format(spent / inc * 100, 2)} % příjmů** (${money(spent)} z ${money(inc)})." }
             "day" -> { if (days <= 0) return null; "To je v průměru **${money(spent / days)} za den** ($days dní výpisu, ${dates.min()} – ${dates.max()})." }
@@ -253,12 +264,11 @@ internal val statementCalc = object : Skill {
     /** „kolik mi zbylo po zaplacení jídla“ = příjmy − útrata za tu kategorii (dřív úspora po VŠECH výdajích). */
     private fun remainder(t: Turn, tb: cz.axiom.vega.core.Value.Table, what: String): Answer? {
         val base = statement.answer(t.copy(text = "kolik jsem utratil za $what", prev = null)) as? Answer ?: return null
-        val m = Regex("\\*\\*([−-]?\\d[\\d \\u00A0\\u202F]*(?:,\\d+)?) Kč\\*\\*").find(base.text) ?: return null
-        val spent = kotlin.math.abs(cz.axiom.vega.core.CzNum.parse(m.groupValues[1].replace('−', '-').replace(Regex("[\\s\\u00A0\\u202F]"), ""), false) ?: return null)
+        val m = BOLD_KC.find(base.text) ?: return null
+        val spent = kotlin.math.abs(kcValue(m.groupValues[1]) ?: return null)
         val ai = tb.headers.indexOfFirst { cz.axiom.vega.base.Text.query(it).startsWith("castk") }.takeIf { it >= 0 } ?: return null
-        val inc = tb.rows.mapNotNull { r -> r.getOrNull(ai)?.let { cz.axiom.vega.core.CzNum.parse(it, false) } }.filter { it > 0 }.sum()
+        val inc = income(tb, ai)
         if (inc <= 0) return null
-        fun money(v: Double) = cz.axiom.vega.core.CzNum.format(Math.round(v * 100) / 100.0, if ((Math.round(v * 100) / 100.0) % 1.0 == 0.0) 0 else 2) + " Kč"
         return Answer(base.text + "\nZ příjmů ${money(inc)} po této útratě zbude **${money(inc - spent)}** (ostatní výdaje nezapočteny).",
             name, Source.VYPIS, "kombinace dovedností: výpis spočítal útratu za „$what“, výpočet ji odečetl od příjmů")
     }
