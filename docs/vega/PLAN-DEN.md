@@ -506,3 +506,38 @@ Telefon: **NEOVĚŘENO** – nic z dneška neprošlo skutečným telefonem. Hlav
 
 Návrhy (soudržnost) místo funkcí: (1) zbytek přímých výpočtů v Ops (bod zvratu, tarif, důkazy – v noci 29./30. 11. hotovo) jako dovednosti jádra s akcemi `Act` – stav kalkulace
 v obratu, ne v kv; (2) router jako poslední dovednost jádra (cíl „rozhodovací místa 2“); (3) P5 – jeden přepínač Bez sítě, druhé místo jen odkaz.
+
+### Uzávěrka noci 29./30. 11. 2026 (03:47)
+15 kol (20:17–03:17), 15 commitů. Testy: Kotlin **556 → 570** (0 selhání), UI 6/6. CI #351–#366 – **všechny zelené**.
+Kognitivní jádro: **Ops.decide() zrušeno** – v Ops rozhoduje jen jádro a router (rozhodovací místa 17 ráno 29. 11. → 2, cíl splněn).
+
+| Kolo | Krok | Změna / skutečný nález | Test |
+|---|---|---|---|
+| 20:17 | K3 | tarif roční vs. měsíční → jádro (uložená kalkulace = kontext obratu s věkem, uložení = akce) | MindTest.tariffDecidedByCoreWithSavedContext |
+| 20:47 | K3 | bod zvratu / zisk z kusů, opravy, trvání na svém, tabulka → jádro (4 větve) | MindTest.breakEvenDecidedByCoreWithSavedContext |
+| 21:17 | P5 | Bez sítě a Veřejný web jen ve „VEGA ▾ › Soukromí“; **hláška „Nastavení → Veřejný web“ by vedla do prázdna** – paths.cjs zpřísněn | paths.cjs, cohesion.cjs |
+| 21:47 | K5 | **„proč?“ po odpovědi modelu šlo znovu modelu (vymýšlel důvod)** – teď poctivé „odpověděl model, nic jsem neověřila“ | OpsModelTest.whyAfterModelAnswerIsHonestAndLocal |
+| 22:17 | K3 | samoúprava („vylepši se: …“) a uložení rozšíření → jádro (samoúprava z chatu dosud bez testu) | MindTest.selfUpdateAndExtensionAreCoreDecisions |
+| 22:47 | K3 | „ulož to do Wordu / PDF“ → jádro | MindTest.saveAnswerAsDocumentIsCoreDecision |
+| 23:17 | K3 | export zobrazené tabulky → jádro; podezření na export z jiné konverzace **prověřeno a zamítnuto** (hlídací test) | MindTest.resultExportIsCoreDecision, OpsRunScopeTest |
+| 23:47 | K3 | hodnocení důkazů → jádro (přílohy se čtou až při potřebě); **Ops.decide zrušeno** | MindTest.evidenceIsCoreDecision |
+| 00:17 | K6 | **„kolik jsem utratil za jídlo v eurech?“ ignorovalo „v eurech“** – kombinace výpis + kurz ČNB | MindTest.statementInForeignCurrencyCombinesTwoSkills |
+| 00:47 | soudržnost | Text.norm místo 10 ručních kopií normalizace | TextQueryTest |
+| 01:17 | K6 | **navazující „a v eurech?“ vracelo Kč** | MindTest.currencyFollowUpOnStatementQuestion |
+| 01:47 | K5 | **fuzz jádra: zamrznutí 1,4 s** („8000“×400, „fixní“×400) v bodu zvratu – oprava v Econ.f | MindFuzzTest (4 000 obratů, plný kontext) |
+| 02:17 | K5 | pád dovednosti se hlásí do deníku (dřív tiše spolknut) | MindTest.skillCrashIsReportedNotSwallowed |
+| 02:47 | P4 | WiFi audit jen v Hardware | cohesion.cjs |
+| 03:17 | K5 | „proč?“ i po akci routeru (záměr), bez tvrzení „žádný model“ | OpsRunScopeTest.whyAfterRouterDecision |
+
+Kroky jádra: K1 ✔, K2 ✔, K3 téměř ✔ (zbývá router jako poslední dovednost), K4 ✔, K5 ✔ pro jádro, model i router (původ, „proč?“, deník pádů, fuzz),
+K6 začato (výpis + kurz, i navazující).
+
+Soudržnost večer 29. 11. × ráno 30. 11. (`cohesion.cjs`): akce z víc míst 5 → **4**, přepínač Bez sítě 2 → **1**, ruční kopie normalizace 10 → **0**,
+rozhodovací místa v Ops 3 → **2**, volání jádra 2 → 2, nástroje 18 → 18 (žádný nový). Z inventury ubylo P4, P5; zbývá P1, P2, P3, P7.
+
+Poslední APK noci: `VEGA-91cb54c.apk` (release arm64-v8a, podpis CN=AVIOR CI), 39 983 422 B,
+SHA-256 `3b5c049bbe69e42b35d99ebfdbfd2a47ab6476bf0b52926f9007a054bc68afc8` (CI #366, shodné se SHA256SUMS.txt v artefaktu).
+
+Telefon: **NEOVĚŘENO** – nic z noci neprošlo telefonem. Hlavně ověřit: „kolik jsem utratil za jídlo v eurech?“ a „a v eurech?“ po výpisu,
+„proč?“ po odpovědi Gemini a po hledání v souborech, hodnocení důkazů ze 2 přiložených PDF, Nastavení bez přepínačů Bez sítě / WiFi auditu
+(poznámka „VEGA ▾ → Soukromí“), Hardware → Sítě v okolí.
