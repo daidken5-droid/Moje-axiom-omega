@@ -94,6 +94,8 @@ object CzNum {
     /* Čtení částky „−1 250,00 Kč“ z textu odpovědi (mezery v tisících: běžná, pevná, úzká) – JEDINÉ místo pro jádro i výpis (západka cohesion.cjs). */
     private const val NUM_SP = "\\s\\u00A0\\u202F"
     val BOLD_KC = Regex("\\*\\*([−-]?\\d[\\d$NUM_SP]*(?:,\\d+)?) Kč\\*\\*")
+    /** Celá buňka je česky zapsaná částka „−1 250,50“ (bez měny) – export do Excelu ji převede na číslo. */
+    val CZ_AMOUNT = Regex("^[−-]?\\d[\\d$NUM_SP]*,\\d+$")
     val PLAIN_KC = Regex("([−-]?\\d[\\d$NUM_SP]*(?:,\\d+)?) Kč")
     private val SPACES = Regex("[$NUM_SP]")
     /** „−1 250,00“ → -1250.0 (pevné i úzké mezery, typografické minus). */

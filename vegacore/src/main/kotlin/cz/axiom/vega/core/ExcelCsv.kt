@@ -7,6 +7,7 @@ import cz.axiom.vega.base.Text
  * a čísla pro český Excel. Čisté funkce, bez stavu; Ops jen dodá pravidla a uloží soubor.
  */
 object ExcelCsv {
+    private val DOT_NUM = Regex("^-?\\d+\\.\\d+$")
     /** Oddělovač z jednoho pravidla („vždy používej čárku“, „tady středník“, „tabulátor“), nebo null když o oddělovači nemluví. */
     fun delimiterOf(rule: String): Char? {
         val x = Text.fold(rule).lowercase()
@@ -20,11 +21,13 @@ object ExcelCsv {
 
     /** Tabulka → CSV (UTF-8 s BOM). Se středníkem = český Excel: desetinná ČÁRKA (jinak z „1.05“ udělá datum a „1234.50“ nejde sečíst). */
     fun bytes(v: Value.Table, d: Char): ByteArray {
-        val t = if (d == ';') v.copy(rows = v.rows.map { r -> r.map { c -> when {
-            Regex("^-?\\d+\\.\\d+$").matches(c) -> c.replace('.', ',')
-            // zobrazené částky „−1 250,50“ (minus U+2212, nezlomitelné mezery) → „-1250,50“, aby je Excel sečetl
-            Regex("^[−-]?\\d{1,3}(?:[   ]\\d{3})*,\\d+$").matches(c) -> c.replace('−', '-').replace(Regex("[   ]"), "")
-            else -> c } } }) else v
+        // středník i tabulátor = český Excel (desetinná čárka), čárka = mezinárodní Excel (desetinná tečka);
+        // zobrazené částky „−1 250,50“ (minus U+2212, nezlomitelné / úzké mezery) vždy na číslo, aby je Excel sečetl
+        val czech = d != ','
+        val t = v.copy(rows = v.rows.map { r -> r.map { c -> when {
+            czech && DOT_NUM.matches(c) -> c.replace('.', ',')
+            CzNum.CZ_AMOUNT.matches(c) -> CzNum.kc(c)?.let { n -> String.format(java.util.Locale.ROOT, "%.${c.substringAfterLast(',').length}f", n).let { if (czech) it.replace('.', ',') else it } } ?: c
+            else -> c } } })
         return byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + Csv.write(t, d, excel = true).toByteArray()
     }
 }
