@@ -559,6 +559,7 @@ object Statement {
     private fun dayRange(q: String, today: java.time.LocalDate): Triple<java.time.LocalDate, java.time.LocalDate, String>? {
         fun d(x: java.time.LocalDate) = "${x.dayOfMonth}. ${x.monthValue}."
         fun one(x: java.time.LocalDate, w: String) = Triple(x, x, "$w (${d(x)})")
+        fun span(a: java.time.LocalDate, b: java.time.LocalDate) = if (a == b) d(a) else "${d(a)}–${d(b)}"  // pondělí: „tento týden (16. 11.)“, ne „16. 11.–16. 11.“
         val mon = today.minusDays((today.dayOfWeek.value - 1).toLong())
         DATE_RANGE.find(q)?.let { m ->
             val g = m.groupValues
@@ -572,13 +573,13 @@ object Statement {
                 Triple(from, to, "od ${d(from)} do ${d(to)}") }
             else { val to = at(g[9], g[10], g[11], g[12]) ?: return null; Triple(java.time.LocalDate.of(1900, 1, 1), to, "do ${d(to)}") }
         }
-        LAST_N.find(q)?.groupValues?.get(1)?.toInt()?.takeIf { it in 1..366 }?.let { n -> return Triple(today.minusDays(n - 1L), today, "za posledních $n dní (${d(today.minusDays(n - 1L))}–${d(today)})") }
+        LAST_N.find(q)?.groupValues?.get(1)?.toInt()?.takeIf { it in 1..366 }?.let { n -> return Triple(today.minusDays(n - 1L), today, "za posledních $n dní (${span(today.minusDays(n - 1L), today)})") }
         return when {
             Regex("\\bpredevcirem\\b").containsMatchIn(q) -> one(today.minusDays(2), "předevčírem")
             Regex("\\bvcera\\b").containsMatchIn(q) -> one(today.minusDays(1), "včera")
             Regex("\\bdnes\\b").containsMatchIn(q) -> one(today, "dnes")
-            Regex("\\bposledni\\w* tyden|\\bza tyden\\b").containsMatchIn(q) -> Triple(today.minusDays(6), today, "za poslední týden (${d(today.minusDays(6))}–${d(today)})")
-            Regex("\\b(tento|tenhle|tomto|tomhle) tydn?\\w*").containsMatchIn(q) -> Triple(mon, today, "tento týden (${d(mon)}–${d(today)})")
+            Regex("\\bposledni\\w* tyden|\\bza tyden\\b").containsMatchIn(q) -> Triple(today.minusDays(6), today, "za poslední týden (${span(today.minusDays(6), today)})")
+            Regex("\\b(tento|tenhle|tomto|tomhle) tydn?\\w*").containsMatchIn(q) -> Triple(mon, today, "tento týden (${span(mon, today)})")
             Regex("\\b(minul\\w*|predchozi\\w*) tydn?\\w*").containsMatchIn(q) -> Triple(mon.minusDays(7), mon.minusDays(1), "minulý týden (${d(mon.minusDays(7))}–${d(mon.minusDays(1))})")
             else -> WEEKDAY_RX.indexOfFirst { Regex("\\bv[e]? $it\\b").containsMatchIn(q) }.takeIf { it >= 0 }?.let { i ->
                 val back = ((today.dayOfWeek.value - 1 - i) + 7) % 7

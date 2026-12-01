@@ -84,4 +84,10 @@ class MerchantQueryTest {
         // výpočet s vlastním číslem dál není dotaz na výpis
         org.junit.Assert.assertEquals("null", f("kolik bych utratil, kdybych platil 500 Kč denně"))
     }
+    /** Den 1. 12.: v pondělí „tento týden (16. 11.–16. 11.)“ – jednodenní rozsah jen jedním datem. */
+    @Test fun oneDayRangeLabel() {
+        val r = Statement.spendQuery(t, "kolik jsem utratil tento týden", null, java.time.LocalDate.of(2026, 11, 16))!!
+        assertTrue(r, r.contains("tento týden (16. 11.)") && !r.contains("16. 11.–16. 11."))
+        assertTrue(Statement.spendQuery(t, "kolik jsem utratil za posledních 1 dní", null, java.time.LocalDate.of(2026, 11, 16))!!.contains("(16. 11.)"))
+    }
 }
