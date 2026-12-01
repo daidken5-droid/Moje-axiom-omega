@@ -119,6 +119,11 @@ assert.equal(run("titleHits([{id:'1',title:'Počasí v Brně'},{id:'2',title:'V�
 assert.equal(run("titleHits([{id:'1',title:'Počasí'}],'').length"),1);
 // 1. 12. odpoledne: návrh pod vstupem zmizí i po otázce napsané bez diakritiky (normQ přes fold)
 assert.equal(run("normQ('Za co utrácím nejvíc?')"),run("normQ('za co utracim nejvic')"));
+// 1. 12.: Kopírovat odstraní KAŽDOU patičku původu „_… bez modelu …_“ (dřív jen u kalkulačky, u výpisu zůstávala v e-mailu)
+assert.equal(run("plainText('Celkem jsi utratil **−1 250,00 Kč**.\\n_Spočítáno z tabulky výpisu, bez modelu._')"),'Celkem jsi utratil −1 250,00 Kč.');
+assert.equal(run("plainText('Za jídlo **−500 Kč**.\\n_Podle obchodníka v popisu, bez modelu – část plateb může být v „Ostatní“._')"),'Za jídlo −500 Kč.');
+assert.equal(run("plainText('2 + 2 = **4**\\n\\n_(spočítáno přesně v telefonu, bez modelu)_')"),'2 + 2 = 4');
+assert.equal(run("plainText('Text _kurzívou bez modelu_ uprostřed věty zůstane.')"),'Text kurzívou bez modelu uprostřed věty zůstane.');
 // kolo 19: návrh na už položenou otázku (po kartě výpisu) zmizí, ostatní zůstanou; nová karta = znovu všechny
 const stc={type:'run',run:'r9',value:{kind:'TABLE',headers:['Měsíc','Příjmy','Výdaje','Saldo','Pohybů'],rows:[]}};
 mock.messages=[{role:'user',text:'Zpracuj výpis z banky.'},{role:'vega',text:'Výpis zpracován.',card:stc},{role:'user',text:'za co utrácím nejvíc'},{role:'vega',text:'Nejvíc utrácíš za: **Bydlení**.\n_bez modelu_'}];

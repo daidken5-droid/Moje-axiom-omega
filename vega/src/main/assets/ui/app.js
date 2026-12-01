@@ -45,7 +45,7 @@ function md(t) {
 }
 /** Text odpovědi bez markdown značek – pro kopírování a sdílení (do e-mailu nepatří „**“ ani „|---|“). */
 function plainText(t) {
-  return String(t || '').replace(/\n*_\((?:spočítáno přesně|náhodně) v telefonu, bez modelu\)_/g, '').replace(/```\w*\n?/g, '').replace(/^\|[ \t:|-]*-[ \t:|-]*\|[ \t]*(\n|$)/gm, '').replace(/^\|(.*)\|[ \t]*$/gm, (m, c) => c.split('|').map(x => x.trim()).join('\t'))
+  return String(t || '').replace(/\n*^_\(?[^_\n]*bez modelu[^_\n]*\)?_[ \t]*$/gm, '')  /* patička původu na vlastním řádku (kalkulačka, výpis, náhoda) – do e-mailu nepatří */.replace(/```\w*\n?/g, '').replace(/^\|[ \t:|-]*-[ \t:|-]*\|[ \t]*(\n|$)/gm, '').replace(/^\|(.*)\|[ \t]*$/gm, (m, c) => c.split('|').map(x => x.trim()).join('\t'))
     .replace(/^#{1,4} /gm, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/^([ \t]*)[*+-][ \t]+/gm, '$1• ').replace(/(^|[\s(])[*_]([^\s*_][^*_\n]*?)[*_](?=[\s.,;:!?)]|$)/g, '$1$2')
     .replace(/`([^`]+)`/g, '$1').replace(/\[([^\]\n]+)\]\((https?:[^)\s]+)\)/g, '$1 ($2)').replace(/\n{3,}/g, '\n\n').trim();
 }
