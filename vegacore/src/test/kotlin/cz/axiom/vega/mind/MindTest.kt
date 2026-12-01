@@ -473,4 +473,12 @@ class MindTest {
         ask("kolik jsem utratil minulý týden za den v průměru").let { assertTrue(it.contains("**200 Kč za den**") && it.contains("7 dní"), it) }
         ask("kolik jsem utratil včera za rok stejným tempem").let { assertTrue(it.contains("**146 000 Kč za rok**"), it) }
     }
+    /** Den 1. 12. (soudržnost): jedno OBDOBÍ pro výpočty nad výpisem – procento z příjmů u „minulý týden“ bralo tiše příjmy celého výpisu. */
+    @Test fun percentForRelativeDaysSaysWhenPeriodHasNoIncome() {
+        val tb = cz.axiom.vega.core.Value.Table(listOf("Datum", "Částka", "Popis"), listOf(listOf("2026-11-28", "-1 000,00", "Lidl"), listOf("2026-11-29", "-400,00", "Shell"), listOf("2026-11-05", "30 000,00", "Výplata"), listOf("2026-11-27", "5 000,00", "Prodej kola")))
+        val n = java.time.ZonedDateTime.of(2026, 11, 30, 10, 0, 0, 0, java.time.ZoneId.of("Europe/Prague"))
+        fun ask(q: String) = assertIs<Mind.Answer>(Mind.decide(Mind.Turn(q, n, table = tb))).text.replace('\u00A0', ' ').replace('\u202F', ' ')
+        ask("kolik procent z příjmů jsem utratil minulý týden").let { assertTrue(it.contains("28,00 % příjmů") && it.contains("1 400 Kč z 5 000 Kč"), it) }
+        ask("kolik procent z příjmů jsem utratil včera").let { assertTrue(it.contains("1,14 % příjmů") && it.contains("Za včera nejsou příjmy"), it) }
+    }
 }

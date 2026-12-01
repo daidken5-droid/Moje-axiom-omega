@@ -258,15 +258,20 @@ internal val statementCalc = object : Skill {
         // relativní dny („minulý týden“, „včera“) = celé kalendářní období; jinak rozpětí dat výpisu (měsíc z otázky)
         val range = cz.axiom.vega.core.Statement.dayRangeOf(if (prevCore != null) t.prev!! else t.text, t.now.toLocalDate())
         val days = range?.let { java.time.temporal.ChronoUnit.DAYS.between(it.first, it.second) + 1 } ?: if (dates.size >= 2) java.time.temporal.ChronoUnit.DAYS.between(dates.min(), dates.max()) + 1 else 0L
+        // JEDNO období otázky pro všechny výpočty: relativní dny, jinak měsíce z otázky, jinak celý výpis
+        val hasPeriod = range != null || months.isNotEmpty()
+        fun inPeriod(d: String): Boolean = range?.let { r -> runCatching { java.time.LocalDate.parse(d) }.getOrNull()?.let { !it.isBefore(r.first) && !it.isAfter(r.second) } == true }
+            ?: (months.isEmpty() || months.any { d.startsWith(it) })
+        val periodName = range?.third?.substringBefore(" (") ?: months.joinToString(" a ") { cz.axiom.vega.core.Statement.monthLabel(it).substringBefore(' ') }
         val span = range?.let { "$days dní: ${it.third}" } ?: if (dates.isNotEmpty()) "$days dní výpisu, ${dates.min()} – ${dates.max()}" else ""
         val extra = when (kind) {
             "pct" -> { val all = income(tb, ai)
                 // příjmy TÉHOŽ období jako útraty (měsíc z otázky); bez nich celý výpis – a říct to
-                val period = if (months.isEmpty()) all else cz.axiom.vega.core.Statement.moves(tb).filter { m -> m.amount > 0 && months.any { m.date.startsWith(it) } }.sumOf { it.amount }
+                val period = if (!hasPeriod) all else cz.axiom.vega.core.Statement.moves(tb).filter { m -> m.amount > 0 && inPeriod(m.date) }.sumOf { it.amount }
                 val inc = if (period > 0) period else all
                 if (inc <= 0) return Answer(base.text + "\nVe výpisu nejsou příjmy, procento z příjmů spočítat nejde.", name, Source.VYPIS, "kombinace: výpis bez příjmů")
                 "To je **${cz.axiom.vega.core.CzNum.format(spent / inc * 100, 2)} % příjmů** (${money(spent)} z ${money(inc)})." +
-                    (if (months.isNotEmpty() && period <= 0) " Za ${months.joinToString(" a ") { cz.axiom.vega.core.Statement.monthLabel(it).substringBefore(' ') }} nejsou příjmy – počítám z příjmů celého výpisu." else "") }
+                    (if (hasPeriod && period <= 0) " Za $periodName nejsou příjmy – počítám z příjmů celého výpisu." else "") }
             "day" -> { if (days <= 0) return null; "To je v průměru **${money(spent / days)} za den** ($span)." }
             else -> { if (days <= 0) return null; "Při stejném tempu asi **${money(spent / days * 365)} za rok** (odhad z ${span.substringBefore(",")} – jen přepočet, ne předpověď)." } }
         return Answer(base.text + "\n" + extra, name, Source.VYPIS, "kombinace dovedností: výpis spočítal útraty, výpočet z nich ${when (kind) { "pct" -> "procento z příjmů"; "day" -> "průměr na den"; else -> "přepočet na rok" }}" + (if (prevCore != null) understoodNote(t.prev!!, null) else understoodNote(t.text, null)))
