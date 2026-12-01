@@ -53,4 +53,17 @@ class MerchantQueryTest {
         org.junit.Assert.assertEquals("„v říjnu“, „o víkendu“ (navazuje na předchozí otázku)", Statement.understood("a v říjnu?", "kolik jsem utratil o víkendu v dolarech"))
         org.junit.Assert.assertEquals("„za jídlo“", Statement.understood("kolik jsem utratil za jídlo"))
     }
+    /** Den 1. 12.: relativní dny („včera“, „v neděli“, „tento / minulý týden“, „posledních 7 dní“) – dřív celý výpis nebo nic. */
+    @Test fun relativeDaysUseToday() {
+        val today = java.time.LocalDate.of(2026, 11, 19)  // čtvrtek
+        fun f(q: String) = Statement.spendQuery(t, q, null, today)?.replace('\u00A0', ' ')?.replace('\u202F', ' ') ?: "null"
+        f("kolik jsem utratil včera").let { assertTrue(it, it.contains("včera (18. 11.)") && it.contains("**−3 400,00 Kč**")) }
+        f("kolik jsem utratil tento týden").let { assertTrue(it, it.contains("tento týden") && it.contains("**−3 400,00 Kč**")) }
+        f("kolik jsem utratil minulý týden").let { assertTrue(it, it.contains("minulý týden") && it.contains("**−259,00 Kč**")) }
+        f("kolik jsem utratil v neděli").let { assertTrue(it, it.contains("v neděli (15. 11.)") && it.contains("**−259,00 Kč**")) }
+        f("kolik jsem utratil za posledních 7 dní").let { assertTrue(it, it.contains("posledních 7 dní") && it.contains("**−3 659,00 Kč**")) }
+        f("kolik jsem utratil dnes").let { assertTrue(it, it.contains("Ve výpisu nejsou žádné pohyby") && it.contains("dnes (19. 11.)")) }
+        // bez dnešního data (volání bez kontextu) beze změny
+        org.junit.Assert.assertEquals("null", Statement.spendQuery(t, "kolik jsem utratil za posledních 7 dní")?.let { "x" } ?: "null")
+    }
 }

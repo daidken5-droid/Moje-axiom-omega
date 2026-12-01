@@ -354,12 +354,12 @@ object Statement {
      * „Kolik jsem utratil za jídlo / benzín / nájem?“, „za co nejvíc utrácím?“ nad tabulkou výpisu – bez modelu.
      * null = dotaz se výdajů netýká (zpracuje ho dál router / model).
      */
-    fun spendQuery(t: Value.Table, raw: String, prev: String? = null): String? {
+    fun spendQuery(t: Value.Table, raw: String, prev: String? = null, today: java.time.LocalDate? = null): String? {
         val q = cz.axiom.vega.base.Text.fold(raw).lowercase()
         // eliptická navazující otázka („a v říjnu?“, „a za benzín?“, „a kolik za jídlo?“) → doplnit podle PŘEDCHOZÍ otázky k výpisu
         if (prev != null) {
             val e = FU_ELLIPSIS.find(q.trim().trimEnd('?', '!', '.'))
-            if (e != null && q.split(' ').size <= 7 && spendQuery(t, prev) != null) {
+            if (e != null && q.split(' ').size <= 7 && spendQuery(t, prev, null, today) != null) {
                 val p = cz.axiom.vega.base.Text.fold(prev).lowercase()
                 val kind = when {
                     Regex("prijm|prislo|prisl[ay]|vydelal|mzd|vyplat").containsMatchIn(p) -> "kolik mi prislo"
@@ -367,7 +367,7 @@ object Statement {
                     Regex("nejvetsi (platb|jednotliv|castk)|nejdrazsi|co jsem (nejvic|nejvice)").containsMatchIn(p) -> "jaka byla nejvetsi platba"
                     Regex("(za|na) co\\b.{0,24}\\b(nejvic|nejvice)").containsMatchIn(p) -> "za co utracim nejvic"
                     else -> "kolik jsem utratil" }
-                return spendQuery(t, "$kind ${e.groupValues[1]}" + carried(p, e.groupValues[1]))
+                return spendQuery(t, "$kind ${e.groupValues[1]}" + carried(p, e.groupValues[1]), null, today)
             }
         }
         if (amountCol(t) < 0) return null
@@ -383,7 +383,7 @@ object Statement {
         }
         // výpočet / hypotéza, ne dotaz na výpis: „kolik BYCH platil za hypotéku 3 mil.“, „kdybych utratil 500 Kč denně“, „kolik zbylo z 30 000 po 12 500“
         // (podmiňovací / budoucí tvar nebo vlastní čísla v otázce – letopočet „v říjnu 2026“ se nepočítá) → kalkulačka / model
-        if (Regex("\\b(bych|bys|by|bysme|bychom|kdyby\\w*|budu|bude|budes|budeme|budou)\\b").containsMatchIn(q) || Regex("\\d").containsMatchIn(q.replace(Regex("\\b(19|20)\\d{2}\\b"), ""))) return null
+        if (Regex("\\b(bych|bys|by|bysme|bychom|kdyby\\w*|budu|bude|budes|budeme|budou)\\b").containsMatchIn(q) || Regex("\\d").containsMatchIn(q.replace(Regex("\\b(19|20)\\d{2}\\b"), "").replace(LAST_N, " "))) return null
         // příjmy / úspora z VÝPISU jen u osobní otázky („kolik MI přišlo“, „jaké MÁM příjmy“, „kolik JSEM ušetřil“) – „minimální mzda“, „příjmy státního rozpočtu“, „bilance obchodu ČR“ nejsou dotaz na výpis
         val personal = Regex("\\b(mi|mne|me|jsem|jsme|jsi|mam|mame|muj|moje|moji|meho|nam|nas|nase|nasi)\\b").containsMatchIn(q)
         val incomeQ = personal && Regex("\\b(kolik|jak[ey]|jaky|celkem|prehled|souhrn)\\b").containsMatchIn(q) && Regex("prijm|prislo|prisl[ay]|dosl[oa]|vydelal|mzd[auy]|vyplat|dostal jsem").containsMatchIn(q)
@@ -395,7 +395,7 @@ object Statement {
         // (dřív se vzal jen první nalezený měsíc – tichá chybná odpověď)
         val named = MONTH_RX.indices.filter { MONTH_RX[it].containsMatchIn(q) }
         if (named.size >= 2) {
-            val one = named.map { m -> m to spendQuery(t, MONTH_RX.foldIndexed(q) { i, acc, rx -> if (i == m) acc else rx.replace(acc, " ") }) }
+            val one = named.map { m -> m to spendQuery(t, MONTH_RX.foldIndexed(q) { i, acc, rx -> if (i == m) acc else rx.replace(acc, " ") }, null, today) }
             if (one.any { it.second == null }) return null
             val parts = one.map { (_, s) -> s!!.lines().first() }
             val am = one.map { CzNum.boldKc(it.second!!) }
@@ -414,9 +414,13 @@ object Statement {
         val weekend: Boolean? = when { Regex(WEEKEND).containsMatchIn(q) -> true; Regex(WEEKDAYS).containsMatchIn(q) -> false; else -> null }
         fun isWeekend(d: String) = runCatching { java.time.LocalDate.parse(d).dayOfWeek.value >= 6 }.getOrNull()
         // bez filtru PŮVODNÍ tabulka – kopie by minula cache kategorií (SpendPerfTest)
-        val tt = if (ym == null && weekend == null) t else t.copy(rows = t.rows.filter { r -> (ym == null || r.getOrNull(0)?.startsWith(ym) == true) && (weekend == null || isWeekend(r.getOrElse(0) { "" }) == weekend) })
-        val per = (if (ym == null) "" else " za ${label(ym)}") + when (weekend) { true -> " o víkendu"; false -> " ve všední dny"; null -> "" }
-        if ((ym != null || weekend != null) && tt.rows.isEmpty()) return "Ve výpisu nejsou žádné pohyby$per." + (if (ym != null) " Výpis má: ${months.joinToString(", ") { label(it) }.ifEmpty { "–" }}." else "")
+        // „včera“, „v sobotu“, „tento / minulý týden“, „posledních 7 dní“ → rozsah dní od DNEŠKA (dřív celý výpis nebo nic)
+        val days = today?.let { dayRange(q, it) }
+        if (today == null && DAY_WORDS.containsMatchIn(q)) return null  // „včera“ bez znalosti dneška = neodpovídat celým výpisem
+        fun inDays(d: String) = days == null || runCatching { java.time.LocalDate.parse(d) }.getOrNull()?.let { !it.isBefore(days.first) && !it.isAfter(days.second) } == true
+        val tt = if (ym == null && weekend == null && days == null) t else t.copy(rows = t.rows.filter { r -> (ym == null || r.getOrNull(0)?.startsWith(ym) == true) && (weekend == null || isWeekend(r.getOrElse(0) { "" }) == weekend) && inDays(r.getOrElse(0) { "" }) })
+        val per = (if (ym == null) "" else " za ${label(ym)}") + when (weekend) { true -> " o víkendu"; false -> " ve všední dny"; null -> "" } + (days?.let { " " + it.third } ?: "")
+        if ((ym != null || weekend != null || days != null) && tt.rows.isEmpty()) return "Ve výpisu nejsou žádné pohyby$per." + (if (ym != null) " Výpis má: ${months.joinToString(", ") { label(it) }.ifEmpty { "–" }}." else "")
         fun plat(n: Int) = cz.axiom.vega.base.Text.plural(n, "platba", "platby", "plateb")
         if (incomeQ || saldoQ) {
             val mv = moves(tt).map { it.desc to it.amount }
@@ -470,7 +474,7 @@ object Statement {
             if (cats.rows.isEmpty()) return "Ve výpisu$per nejsou žádné výdaje – jen příjmy."
             return "Nejvíc utrácíš$per za: " + cats.rows.take(3).joinToString(" · ") { "**${it[0]}** ${it[1]} Kč (${it[3]})" } + ".\n_${cats.notes.first()}_"
         }
-        val stripped = MONTH_RX.fold(q) { acc, rx -> rx.replace(acc, " ") }.replace(Regex(WEEKEND), " ").replace(Regex(WEEKDAYS), " ").replace(Regex("(minul\\w*|predchozi|tento|tenhle|tomto|tomhle|letosni)\\s+mesic\\w*"), " ")
+        val stripped = MONTH_RX.fold(q) { acc, rx -> rx.replace(acc, " ") }.replace(Regex(WEEKEND), " ").replace(Regex(WEEKDAYS), " ").replace(DAY_WORDS, " ").replace(Regex("(minul\\w*|predchozi|tento|tenhle|tomto|tomhle|letosni)\\s+mesic\\w*"), " ")
         val after = Regex("\\bza\\s+(.+)$").find(stripped)?.groupValues?.get(1)?.trim()?.takeIf { a -> a.any { it.isLetter() } }
         val word = after ?: stripped
         val want = SPEND_WORDS.filter { it.first.containsMatchIn(word) }.flatMap { it.second }.distinct()
@@ -538,6 +542,29 @@ object Statement {
     /** Sloupec částky / popisu výpisu (hlavička „Částka…“, „Popis…“) – JEDINÉ místo pro výpis, jádro i aplikaci (západka cohesion.cjs); −1 = není. */
     fun amountCol(t: Value.Table): Int = t.headers.indexOfFirst { cz.axiom.vega.base.Text.fold(it).lowercase().startsWith("castk") }
     fun descCol(t: Value.Table): Int = t.headers.indexOfFirst { cz.axiom.vega.base.Text.fold(it).lowercase().startsWith("popis") }
+    /** Fráze relativních dnů – nejsou předmětem útraty („za posledních 7 dní“ není „za jídlo“). */
+    private val DAY_WORDS = Regex("\\b(za\\s+)?posledn\\w*\\s+(\\d{1,3}\\s+dn\\w*|tyd\\w*)|\\bza tyden\\b|\\b(tento|tenhle|tomto|tomhle|minul\\w*|predchozi\\w*) tyd\\w*|\\b(predevcirem|vcera|dnes)\\b|\\bve? (pondeli|uter[yi]|stred[ua]|ctvrte?k|pate?k|sobot[ua]|nedel[ie])\\b")
+    private val LAST_N = Regex("\\bposledn\\w*\\s+(\\d{1,3})\\s+dn\\w*")
+    private val WEEKDAY_RX = listOf("pondeli", "uter[yi]", "stred[ua]", "ctvrte?k", "pate?k", "sobot[ua]", "nedel[ie]")
+    /** Relativní dny od [today] („včera“, „v sobotu“, „tento / minulý týden“, „posledních 7 dní“) → (od, do, popis do odpovědi); null = otázka žádné nemá. */
+    private fun dayRange(q: String, today: java.time.LocalDate): Triple<java.time.LocalDate, java.time.LocalDate, String>? {
+        fun d(x: java.time.LocalDate) = "${x.dayOfMonth}. ${x.monthValue}."
+        fun one(x: java.time.LocalDate, w: String) = Triple(x, x, "$w (${d(x)})")
+        val mon = today.minusDays((today.dayOfWeek.value - 1).toLong())
+        LAST_N.find(q)?.groupValues?.get(1)?.toInt()?.takeIf { it in 1..366 }?.let { n -> return Triple(today.minusDays(n - 1L), today, "za posledních $n dní (${d(today.minusDays(n - 1L))}–${d(today)})") }
+        return when {
+            Regex("\\bpredevcirem\\b").containsMatchIn(q) -> one(today.minusDays(2), "předevčírem")
+            Regex("\\bvcera\\b").containsMatchIn(q) -> one(today.minusDays(1), "včera")
+            Regex("\\bdnes\\b").containsMatchIn(q) -> one(today, "dnes")
+            Regex("\\bposledni\\w* tyden|\\bza tyden\\b").containsMatchIn(q) -> Triple(today.minusDays(6), today, "za poslední týden (${d(today.minusDays(6))}–${d(today)})")
+            Regex("\\b(tento|tenhle|tomto|tomhle) tydn?\\w*").containsMatchIn(q) -> Triple(mon, today, "tento týden (${d(mon)}–${d(today)})")
+            Regex("\\b(minul\\w*|predchozi\\w*) tydn?\\w*").containsMatchIn(q) -> Triple(mon.minusDays(7), mon.minusDays(1), "minulý týden (${d(mon.minusDays(7))}–${d(mon.minusDays(1))})")
+            else -> WEEKDAY_RX.indexOfFirst { Regex("\\bv[e]? $it\\b").containsMatchIn(q) }.takeIf { it >= 0 }?.let { i ->
+                val back = ((today.dayOfWeek.value - 1 - i) + 7) % 7
+                val x = today.minusDays(back.toLong())
+                one(x, "v " + listOf("pondělí", "úterý", "středu", "čtvrtek", "pátek", "sobotu", "neděli")[i]) }
+        }
+    }
     /** Měsíce (rrrr-mm) pojmenované v otázce, jak je vybírá výpis – aby výpočty nad útratou (průměr na den, rok) braly STEJNÉ období. */
     fun monthsIn(t: Value.Table, raw: String): List<String> {
         val q = cz.axiom.vega.base.Text.fold(raw).lowercase()

@@ -21,7 +21,7 @@ internal fun understoodNote(text: String, prev: String?): String = cz.axiom.vega
 
 internal val statement = object : Skill {
     override val name = "výpis"
-    override fun answer(t: Turn) = t.table?.let { cz.axiom.vega.core.Statement.spendQuery(it, t.text, t.prev) }
+    override fun answer(t: Turn) = t.table?.let { cz.axiom.vega.core.Statement.spendQuery(it, t.text, t.prev, t.now.toLocalDate()) }
         ?.let { Answer(it, name, Source.VYPIS, "dotaz na útraty nad výpisem zpracovaným v této konverzaci" +
             understoodNote(t.text, t.prev)) }
 }
