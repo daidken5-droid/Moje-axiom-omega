@@ -48,7 +48,8 @@ object Statement {
 
     data class Detection(val spec: ParserSpec?, val headers: List<String>, val warnings: List<String>, val sample: List<List<String>>)
 
-    private val dateNames = listOf("datum", "date", "datum zaúčtování", "datum provedení", "splatnost", "dne", "booking date", "valuta")
+    // den PLATBY (provedení / transakce) před dnem zaúčtování – „o víkendu“ a měsíc platí podle toho, kdy jsem platil
+    private val dateNames = listOf("datum", "date", "datum provedení", "datum transakce", "transaction date", "datum zaúčtování", "splatnost", "dne", "booking date", "valuta")
     private val amountNames = listOf("částka", "castka", "amount", "objem", "suma", "hodnota", "částka v měně účtu", "obrat")
     private val creditNames = listOf("příjem", "prijem", "kredit", "credit", "připsáno")
     private val debitNames = listOf("výdaj", "vydaj", "debet", "debit", "odepsáno")

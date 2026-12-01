@@ -67,6 +67,12 @@ class StatementBanksTest {
         eq(30000.0 to -1350.0, "Datum;Popis;\n02.11.2026;ALBERT;-1 250,00\n05.11.2026;MZDA;30 000,00\n03.11.2026;BILLA;-100,00\n")
         eq(30000.0 to -1350.0, ";Popis;Částka\n02.11.2026;ALBERT;-1 250,00\n05.11.2026;MZDA;30 000,00\n03.11.2026;BILLA;-100,00\n")
     }
+    /** Den 1. 12.: „Datum provedení“ (kdy jsem platil) má přednost před „Datum zaúčtování“ – jinak nedělní platba zaúčtovaná v pondělí vypadla z „o víkendu“ a 31. 10. spadlo do listopadu. */
+    @Test fun transactionDateBeatsBookingDate() {
+        fun dates(csv: String) = Statement.process(csv, Statement.detect(csv).spec!!).table.rows.map { it[0] }
+        assertEquals(listOf("2026-10-31", "2026-11-01"), dates("Datum zaúčtování;Datum provedení;Partner;Částka\n02.11.2026;31.10.2026;BILLA;-100,00\n02.11.2026;01.11.2026;LIDL;-200,00\n"))
+        assertEquals(listOf("2026-10-31"), dates("Datum provedení;Datum zaúčtování;Popis;Částka\n31.10.2026;02.11.2026;BILLA;-100,00\n"))
+    }
 }
 
 class JsonToolEdgeTest {
