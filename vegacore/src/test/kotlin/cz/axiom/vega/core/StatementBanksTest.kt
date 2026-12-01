@@ -62,6 +62,11 @@ class StatementBanksTest {
         val uni = "Účet;Částka;Měna;Datum zaúčtování;Valuta;Banka;Název banky;Účet příjemce;Příjemce;Detaily transakce\n123;-1250,00;CZK;2026-11-02;2026-11-02;;;999/2700;BILLA;Platba kartou BILLA\n"
         desc(uni).let { org.junit.Assert.assertTrue(it, it.contains("BILLA") && !it.contains("999/2700")) }
     }
+    /** Den 1. 12. (fuzz): sloupec částky / data s PRÁZDNOU hlavičkou – náhled prošel, zpracování spadlo na „chybí sloupec „null““. */
+    @Test fun emptyHeaderCellForAmountOrDate() {
+        eq(30000.0 to -1350.0, "Datum;Popis;\n02.11.2026;ALBERT;-1 250,00\n05.11.2026;MZDA;30 000,00\n03.11.2026;BILLA;-100,00\n")
+        eq(30000.0 to -1350.0, ";Popis;Částka\n02.11.2026;ALBERT;-1 250,00\n05.11.2026;MZDA;30 000,00\n03.11.2026;BILLA;-100,00\n")
+    }
 }
 
 class JsonToolEdgeTest {

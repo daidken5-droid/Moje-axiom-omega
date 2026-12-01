@@ -151,8 +151,9 @@ object Statement {
         if (spec.columns.isEmpty()) return spec
         val h = headers.map { f(it) }
         fun idx(role: String, def: Int) = spec.columns[role]?.let { name -> h.indexOf(name).takeIf { it >= 0 } } ?: def
-        val date = spec.columns["date"]?.let { h.indexOf(it) } ?: -1
-        val amount = spec.columns["amount"]?.let { h.indexOf(it) } ?: -1
+        // role bez uloženého názvu (prázdná buňka hlavičky – sloupec poznán podle dat) = uložená pozice, ne „chybějící sloupec“
+        val date = spec.columns["date"]?.let { h.indexOf(it) } ?: spec.dateCol
+        val amount = spec.columns["amount"]?.let { h.indexOf(it) } ?: spec.amountCol
         if (date < 0 || amount < 0) {
             // hlavička je poznat (některé uložené názvy sedí), ale datum/částka zmizely → staré pozice by tiše četly jiný sloupec (např. zůstatek)
             // jen „jmenné“ hlavičky (ne čísla ani data z prvního řádku souboru bez hlavičky)
