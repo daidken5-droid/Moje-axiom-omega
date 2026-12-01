@@ -295,9 +295,7 @@ object Statement {
         return categories0(t).also { synchronized(catCache) { if (catCache.size > 8) catCache.clear(); catCache[t] = it } }
     }
     private fun categories0(t: Value.Table): Value.Table {
-        val ai = amountCol(t).takeIf { it >= 0 } ?: 1
-        val di = descCol(t).takeIf { it >= 0 } ?: 3
-        val exp = t.rows.mapNotNull { r -> r.getOrNull(ai)?.let { CzNum.parse(it, false) }?.takeIf { it < 0 }?.let { categoryOf(r.getOrElse(di) { "" }) to it } }
+        val exp = moves(t).filter { it.amount < 0 }.map { categoryOf(it.desc) to it.amount }
         val total = exp.sumOf { it.second }
         val rows = exp.groupBy { it.first }.map { (k, v) -> Triple(k, v.sumOf { it.second }, v.size) }.sortedBy { it.second }
             .map { (k, s, n) -> listOf(k, CzNum.format(s), n.toString(), if (total != 0.0) "${Math.round(s / total * 100)} %" else "–") }
@@ -318,12 +316,9 @@ object Statement {
      * Tabulka: Platba, Měsíčně (průměr), Ročně (odhad ×12), Měsíců, Kategorie – seřazeno od nejdražší.
      */
     fun recurring(t: Value.Table): Value.Table {
-        val ai = amountCol(t).takeIf { it >= 0 } ?: 1
-        val di = descCol(t).takeIf { it >= 0 } ?: 3
         data class P(val month: String, val amt: Double, val desc: String)
-        val byKey = t.rows.mapNotNull { r -> val a = r.getOrNull(ai)?.let { CzNum.parse(it, false) } ?: return@mapNotNull null; if (a >= 0) return@mapNotNull null
-            val d = r.getOrElse(di) { "" }; val k = merchantKey(d).takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-            k to P(r.getOrElse(0) { "" }.take(7), a, d) }.groupBy({ it.first }, { it.second })
+        val byKey = moves(t).filter { it.amount < 0 }.mapNotNull { m -> val k = merchantKey(m.desc).takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            k to P(m.date.take(7), m.amount, m.desc) }.groupBy({ it.first }, { it.second })
         val rows = byKey.mapNotNull { (_, ps) ->
             val months = ps.map { it.month }.distinct(); if (months.size < 2) return@mapNotNull null
             val perMonth = months.map { m -> ps.filter { it.month == m }.sumOf { it.amt } }
@@ -422,9 +417,7 @@ object Statement {
         if ((ym != null || weekend != null) && tt.rows.isEmpty()) return "Ve výpisu nejsou žádné pohyby$per." + (if (ym != null) " Výpis má: ${months.joinToString(", ") { label(it) }.ifEmpty { "–" }}." else "")
         fun plat(n: Int) = cz.axiom.vega.base.Text.plural(n, "platba", "platby", "plateb")
         if (incomeQ || saldoQ) {
-            val ai = amountCol(tt)
-            val di = descCol(tt).takeIf { it >= 0 } ?: 3
-            val mv = tt.rows.mapNotNull { r -> r.getOrNull(ai)?.let { CzNum.parse(it, false) }?.let { r.getOrElse(di) { "" } to it } }
+            val mv = moves(tt).map { it.desc to it.amount }
             val inc = mv.filter { it.second > 0 }; val exp = mv.filter { it.second < 0 }.sumOf { it.second }; val incSum = inc.sumOf { it.second }
             if (saldoQ && !incomeQ) {
                 val bal = incSum + exp
@@ -435,9 +428,7 @@ object Statement {
             val top = inc.groupBy { merchantKey(it.first).ifBlank { it.first.take(30) } }.map { (_, v) -> v.first().first.take(40) to v.sumOf { it.second } }.sortedByDescending { it.second }.take(3)
             return "Příjmy$per: **${CzNum.format(incSum)} Kč** (${plat(inc.size)}). Největší: " + top.joinToString(" · ") { "${it.first} ${CzNum.format(it.second)} Kč" } + ".\n_Spočítáno z tabulky výpisu, bez modelu._"
         }
-        val amtI = amountCol(tt)
-        val descI = descCol(tt).takeIf { it >= 0 } ?: 3
-        val spent = tt.rows.mapNotNull { r -> r.getOrNull(amtI)?.let { CzNum.parse(it, false) }?.takeIf { it < 0 }?.let { Triple(r.getOrElse(0) { "" }, r.getOrElse(descI) { "" }, it) } }
+        val spent = moves(tt).filter { it.amount < 0 }.map { Triple(it.date, it.desc, it.amount) }
         // „jaká byla největší platba?“, „co jsem nejvíc zaplatil v říjnu“ → největší JEDNOTLIVÉ platby
         if (biggestQ) {
             if (spent.isEmpty()) return "Ve výpisu$per nejsou žádné výdaje."
@@ -485,8 +476,7 @@ object Statement {
             // „kolik jsem (celkem) utratil (v říjnu)?“ → všechny výdaje; „za ponožky“ (neznámá věc) → null, rozhodne model
             if (!Regex("utrat|utrac|vydaj|vydal|zaplatil|platil|dal[a]? jsem").containsMatchIn(q)) return null  // „kolik stojí 3 kg jablek“ není dotaz na výpis
             if (!after.isNullOrBlank() && !Regex("^(celkem|dohromady|vsechno|vse|ten mesic|mesic|obdobi|to)\\W*$").matches(after)) return null
-            val ai = amountCol(tt)
-            val am = tt.rows.mapNotNull { it.getOrNull(ai)?.let { v -> CzNum.parse(v, false) } }
+            val am = moves(tt).map { it.amount }
             val ex = am.filter { it < 0 }; val inc = am.filter { it > 0 }.sum()
             if (ex.isEmpty()) return "Ve výpisu$per nejsou žádné výdaje – jen příjmy ${CzNum.format(inc)} Kč."
             return "Celkem jsi$per utratil **${CzNum.format(ex.sum())} Kč** (${plat(ex.size)}); příjmy ${CzNum.format(inc)} Kč, saldo ${CzNum.format(inc + ex.sum())} Kč." +
@@ -534,6 +524,14 @@ object Statement {
             if (!newExcl && !newSubj) { FU_EXCL.find(prev)?.let { add(it.value) }; subj(prev)?.let { add(it) } }
         }
         return out.joinToString("") { " $it" }
+    }
+    /** Pohyb výpisu: datum (ISO z 1. sloupce), částka (− výdaj, + příjem), popis. */
+    data class Move(val date: String, val amount: Double, val desc: String)
+    /** JEDINÉ čtení pohybů z tabulky výpisu (kategorie, pravidelné platby, příjmy, útraty, výpočty jádra) – západka cohesion.cjs; řádky bez čitelné částky vynechá. */
+    fun moves(t: Value.Table): List<Move> {
+        val ai = amountCol(t).takeIf { it >= 0 } ?: 1
+        val di = descCol(t).takeIf { it >= 0 } ?: 3
+        return t.rows.mapNotNull { r -> r.getOrNull(ai)?.let { CzNum.parse(it, false) }?.let { Move(r.getOrElse(0) { "" }, it, r.getOrElse(di) { "" }) } }
     }
     /** Sloupec částky / popisu výpisu (hlavička „Částka…“, „Popis…“) – JEDINÉ místo pro výpis, jádro i aplikaci (západka cohesion.cjs); −1 = není. */
     fun amountCol(t: Value.Table): Int = t.headers.indexOfFirst { cz.axiom.vega.base.Text.fold(it).lowercase().startsWith("castk") }

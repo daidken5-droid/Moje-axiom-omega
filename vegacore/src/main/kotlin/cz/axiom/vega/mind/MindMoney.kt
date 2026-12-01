@@ -22,7 +22,7 @@ private val PLAIN_KC = cz.axiom.vega.core.CzNum.PLAIN_KC
 private fun kcValue(s: String): Double? = cz.axiom.vega.core.CzNum.kc(s)
 private fun money(v: Double): String = (Math.round(v * 100) / 100.0).let { r -> cz.axiom.vega.core.CzNum.format(r, if (r % 1.0 == 0.0) 0 else 2) + " Kč" }
 private fun income(tb: cz.axiom.vega.core.Value.Table, amountCol: Int): Double =
-    tb.rows.mapNotNull { r -> r.getOrNull(amountCol)?.let { cz.axiom.vega.core.CzNum.parse(it, false) } }.filter { it > 0 }.sum()
+    cz.axiom.vega.core.Statement.moves(tb).filter { it.amount > 0 }.sumOf { it.amount }
 
 /** „100 eur na koruny“, „kurz eura“ podle dnešního lístku ČNB (dřív reflex currencyOnline v Ops). Před výpočty: kalkulačka bez kurzu by řekla „kurz neznám“. */
 internal val rate = object : Skill {
