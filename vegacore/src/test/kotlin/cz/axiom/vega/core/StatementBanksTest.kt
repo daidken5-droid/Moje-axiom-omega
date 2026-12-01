@@ -54,6 +54,14 @@ class StatementBanksTest {
         val ta = Statement.process(air, Statement.detect(air).spec!!).table
         assertEquals("Platba kartou · ALBERT", ta.rows[0][Statement.descCol(ta)])
     }
+    /** Den 1. 12.: George (ČS) „Partner“, UniCredit „Příjemce“ / „Detaily transakce“ se nepoznaly → prázdný popis (kategorie, obchodník nefungovaly). Číslo účtu popis není. */
+    @Test fun partnerAndRecipientColumnsAreDescriptions() {
+        fun desc(csv: String) = Statement.process(csv, Statement.detect(csv).spec!!).table.let { t -> t.rows[0][Statement.descCol(t)] }
+        val george = "Datum zaúčtování;Datum provedení;Partner;Číslo účtu partnera;Částka;Měna;Kategorie;Poznámka;Zpráva pro příjemce\n03.11.2026;02.11.2026;BILLA;123/0800;-1 250,00;CZK;Potraviny;;\n"
+        desc(george).let { org.junit.Assert.assertTrue(it, it.contains("BILLA") && !it.contains("123/0800")) }
+        val uni = "Účet;Částka;Měna;Datum zaúčtování;Valuta;Banka;Název banky;Účet příjemce;Příjemce;Detaily transakce\n123;-1250,00;CZK;2026-11-02;2026-11-02;;;999/2700;BILLA;Platba kartou BILLA\n"
+        desc(uni).let { org.junit.Assert.assertTrue(it, it.contains("BILLA") && !it.contains("999/2700")) }
+    }
 }
 
 class JsonToolEdgeTest {

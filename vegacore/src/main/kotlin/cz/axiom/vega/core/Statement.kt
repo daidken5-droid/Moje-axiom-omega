@@ -42,8 +42,8 @@ object Statement {
     private val amountNames = listOf("částka", "castka", "amount", "objem", "suma", "hodnota", "částka v měně účtu", "obrat")
     private val creditNames = listOf("příjem", "prijem", "kredit", "credit", "připsáno")
     private val debitNames = listOf("výdaj", "vydaj", "debet", "debit", "odepsáno")
-    private val DESC_RANK = listOf("obchodnik", "protistran", "protiuct", "counterparty", "popis", "description", "nazev", "zprava", "message", "ucel", "poznamka", "typ")
-    private val descNames = listOf("popis", "zpráva", "zprava", "poznámka", "protistrana", "název protiúčtu", "nazev", "obchodník", "description", "counterparty", "message", "účel", "typ")
+    private val DESC_RANK = listOf("obchodnik", "protistran", "protiuct", "partner", "prijemce", "counterparty", "popis", "description", "detail", "nazev", "zprava", "message", "ucel", "poznamka", "typ")
+    private val descNames = listOf("popis", "zpráva", "zprava", "poznámka", "protistrana", "název protiúčtu", "nazev", "obchodník", "description", "counterparty", "message", "účel", "typ", "partner", "příjemce", "prijemce", "detail")
     private val currencyNames = listOf("měna", "mena", "currency")
 
     private fun f(s: String) = cz.axiom.vega.base.Text.norm(s)
@@ -97,7 +97,7 @@ object Statement {
         val descFolded = descNames.map { f(it) }
         // nejvýš 3 sloupce popisu – přednost má obchodník / protistrana / popis před zprávou a typem platby; VLASTNÍ účet („Název účtu“) není popis
         // (Raiffeisen: dřív „Běžný · Platba kartou“, „Název obchodníka“ až na konci se ztratil); ve výsledku zůstává pořadí sloupců
-        val own = Regex("^(nazev|cislo) uctu$|^account( name)?$")
+        val own = Regex("^(nazev|cislo) uctu$|^account( name)?$|\\bucet\\b|\\bcislo\\b")  // „Účet příjemce“, „Číslo účtu partnera“ = číslo účtu, ne popis
         val descCols = p.headers.indices.filter { c -> c != dateCol && c != amountCol && c != debitCol && c != directionCol && !own.containsMatchIn(hf[c]) && descFolded.any { hf[c].contains(it) } }
             .sortedBy { c -> DESC_RANK.indexOfFirst { hf[c].contains(it) }.let { if (it < 0) DESC_RANK.size else it } }.take(3).sorted()
         // „Originální měna“ (KB) je měna transakce před převodem – částka je v měně účtu
