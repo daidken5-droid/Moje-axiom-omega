@@ -665,8 +665,9 @@ class Ops(private val context: Context, val vault: Vault = Vault(context), val e
         }
     }
 
-    private fun reply(chat: String?, text: String, card: JSONObject? = null, untrusted: String? = null) {
+    private fun reply(chat: String?, text: String, card: JSONObject? = null, untrusted: String? = null, src: String? = null) {
         val m = JSONObject().put("role", "vega").put("text", text)
+        src?.let { m.put("src", it) }  // „core“ = odpověď jádra vlastním kódem → UI bez „↻ Znovu“ (K5 až do UI, ne podle znění textu)
         untrusted?.let { m.put("untrusted", it) }
         card?.let { m.put("card", it) }
         addMsg(chat, m); emit("message", JSONObject().put("chat", chat ?: "temp").put("msg", m))
@@ -1316,7 +1317,7 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
     /** Poslední výsledek patří k této konverzaci? (navazovat „to je divné“ / „ulož to“ na výsledek z JINÉ konverzace je chyba) */
     /** Odpověď kognitivního jádra: zobrazit, zapsat do deníku a zapamatovat pro „proč?“ (K5) – jedno místo místo 4 kopií. */
     private fun mindReply(chat: String?, a: cz.axiom.vega.mind.Mind.Answer, card: JSONObject? = null) {
-        reply(chat, a.text, card); coreDone(chat, a.skill, a.source, a.why)
+        reply(chat, a.text, card, src = if (a.source == cz.axiom.vega.mind.Mind.Source.MODEL) null else "core"); coreDone(chat, a.skill, a.source, a.why)
     }
     /** Rozhodnutí jádra je vykonané: deník („jádro: dovednost (zdroj)“) + původ pro „proč?“ – jediné místo pro odpovědi i akce (30. 11.). */
     private fun coreDone(chat: String?, skill: String, source: cz.axiom.vega.mind.Mind.Source, why: String) { note { selftune.routed("jádro: $skill (${source.label})") }; if (source != cz.axiom.vega.mind.Mind.Source.VYSVETLENI) rememberDecision(chat, skill, source, why) }

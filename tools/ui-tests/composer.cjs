@@ -110,6 +110,10 @@ run("S.lastCard={type:'run',run:'r3',value:{kind:'TABLE',headers:['A','B'],rows:
 mock.messages=[{role:'user',text:'jaká byla největší platba?'},{role:'vega',text:'Největší platby:\n• −12 500,00 Kč – Nájem byt (5. 11.)\n_Z tabulky výpisu, bez modelu._'}];
 run("S.space={kind:'chat',id:'c2'}; S.busy=false; S.mc=null; render()");run('renderStream()');
 assert.ok(!/data-act="regen"/.test(field('#stream').innerHTML)&&/data-act="copyMsg"/.test(field('#stream').innerHTML),'bez Znovu, Kopírovat ano');
+// 1. 12. (K5 až do UI): o „↻ Znovu“ rozhoduje ZDROJ odpovědi z jádra (src:'core'), ne znění textu – odpověď jádra bez patičky „bez modelu“ by se jinak „přegenerovala“ na stejnou
+mock.messages=[{role:'user',text:'kolik dní do Vánoc?'},{role:'vega',text:'Do Štědrého dne (24. 12. 2026) zbývá 23 dní, to jsou tři týdny a dva dny.',src:'core'}];
+run("S.space={kind:'chat',id:'c3'}; S.busy=false; S.mc=null; render()");run('renderStream()');
+assert.ok(!/data-act="regen"/.test(field('#stream').innerHTML),'odpověď jádra bez Znovu');
 // kolo 19: návrh na už položenou otázku (po kartě výpisu) zmizí, ostatní zůstanou; nová karta = znovu všechny
 const stc={type:'run',run:'r9',value:{kind:'TABLE',headers:['Měsíc','Příjmy','Výdaje','Saldo','Pohybů'],rows:[]}};
 mock.messages=[{role:'user',text:'Zpracuj výpis z banky.'},{role:'vega',text:'Výpis zpracován.',card:stc},{role:'user',text:'za co utrácím nejvíc'},{role:'vega',text:'Nejvíc utrácíš za: **Bydlení**.\n_bez modelu_'}];
