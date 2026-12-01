@@ -602,3 +602,43 @@ Telefon: **NEOVĚŘENO** – nic z dneška neprošlo telefonem. Scénáře přip
 
 Návrhy (soudržnost) místo funkcí: (1) kandidát z ranního přehledu – položka s relativním odkazem vypadne, opravit jen u skutečného zdroje;
 (2) zbylé Pass ze sondy (čas v jiném městě, °C → °F, galon) jen pokud se ukážou v hlavní cestě; (3) K6 – výpis + výpočet hotovo v noci (procento z příjmů, průměr na den, přepočet na rok); další kombinace podle sond.
+
+### Uzávěrka noci 30. 11./1. 12. 2026 (03:47)
+15 kol (20:17–03:17), 15 commitů. Testy: Kotlin **589 → 601** (0 selhání), UI 6/6. CI #397–#412: 15 zelených, 1 zrušené
+(#406 – v CI se stáhlo poškozené Android SDK „not a ZIP archive“, ne kód; opakování předběhl další push, #407 na dalším commitu zelené).
+Kognitivní jádro: noc patřila K4–K6 nad výpisem – **sondy laických otázek našly 9 tichých chybných odpovědí**, všechny opraveny jednou cestou výpisu.
+
+| Kolo | Krok | Skutečný nález / změna | Test |
+|---|---|---|---|
+| 20:17 | K6 | **„kolik procent z příjmů jsem utratil za jídlo“ vracelo příjmy**, průměr na den a rok jen součet | MindTest (výpis s výpočtem) |
+| 20:47 | K6 | „kolik mi zbylo po zaplacení jídla“ = příjmy − jídlo; „kolik by to bylo za rok?“ navazuje | MindTest |
+| 21:17 | soudržnost | čtení částky v dovednostech jádra 8 kopií → 1 (nová západka) | cohesion.cjs |
+| 21:47 | K6 | **„kolik jsem utratil mimo jídlo / kromě Netflixu / bez nájmu“ vracelo právě tu vyloučenou část** (opačný význam); „nájmu“ chybělo v kategoriích | MerchantQueryTest.exclusionMeansEverythingElse |
+| 22:17 | K6 | **„v říjnu a v listopadu“, „o kolik víc v listopadu než v říjnu“ vracely jen první měsíc** | MerchantQueryTest.twoMonthsAnswerBothAndCompare |
+| 22:47 | K6 | **„o víkendu / ve všední dny“ se ignorovalo** (celé období) | MerchantQueryTest.weekendAndWeekdays |
+| 23:17 | soudržnost | kopie čtení částky obešla západku (hlídala jen jádro) → západka na celé vegacore, 3 → 1 (CzNum.kc/boldKc); **SpendPerfTest chytil zpomalení z 22:47** (kopie tabulky míjela cache) – opraveno | cohesion.cjs, SpendPerfTest |
+| 23:47 | K4 | **„a o víkendu?“, „a mimo jídlo?“, „a minulý měsíc?“ → nic; „a v listopadu?“ po „kromě Netflixu“ zapomnělo vyloučení** – navazování převezme filtry, které nová otázka nemění | MerchantQueryTest.followUpKeepsEarlierFilters |
+| 00:17 | K4 | **„kolik je to procent z příjmů?“ po „o víkendu“ počítalo z celého výpisu** | MindTest.percentFollowUpKeepsPreviousQuestion |
+| 00:47 | K5 | **„kolik mi zbylo po zaplacení nájmu“ bez nájmu ve výpisu odpovědělo saldem „Ušetřil jsi…“** – teď řekne, že platbu nenašla | MindTest.remainderWithoutSuchPaymentSaysSo |
+| 01:17 | K6 | **dva měsíce: procento / rok jen z prvního; průměr na den dělil dny celého výpisu i u jednoho měsíce** (listopad /35 místo /5) – Statement.monthsIn | MindTest.statementCalcUsesTheSamePeriodAsTheQuestion |
+| 01:47 | soudržnost | sloupec Částka/Popis výpisu 14 ručních kopií ve 4 souborech (i Ops) → 2 (Statement.amountCol/descCol, nová západka) | cohesion.cjs |
+| 02:17 | K5 | „proč?“ u výpisu řekne, jak otázku pochopila, slovy uživatele („o víkendu“, „v říjnu“, navazuje…) | MindTest.statementWhyNamesTheFiltersItUsed |
+| 02:47 | K5 | totéž u výpisu s výpočtem a výpisu v měně – jedno místo (understoodNote) | MindTest.combinedStatementSkillsNameFiltersToo |
+| 03:17 | K4/K5 | měna („v eurech“) nebyla vyloučena z předmětu útraty – vypisovala se jako filtr a mohla se přenést do navazující otázky | MerchantQueryTest.currencyIsNotASubject |
+
+Kroky jádra: K1–K5 ✔ (K5 nově i pro filtry výpisu), K6 pokračuje – výpis × výpočet × kurz × navazování teď drží stejné období a filtry
+(měsíc, dva měsíce, víkend, vyloučení, předmět) napříč dovednostmi „výpis“, „výpis s výpočtem“, „výpis v měně“.
+
+Soudržnost večer 30. 11. × ráno 1. 12. (`cohesion.cjs`): akce z víc míst 2 → 2, přepínač Bez sítě 1 → 1, ruční kopie normalizace 0 → 0,
+rozhodovací místa mimo jádro 0 → 0, volání jádra 2 → 2, zápisy do deníku 1 → 1, čtení částky (nová západka, teď celé vegacore) 8 → **1**,
+rozpoznání sloupců výpisu (nová západka) 14 → **2**, nástroje 18 → 18 (žádný nový, žádná nová dovednost – vše rozšířením existujících).
+
+Poslední APK noci: `VEGA-b219460.apk` (release arm64-v8a, podpis CN=AVIOR CI), 39 999 774 B,
+SHA-256 `84d7c6859598d863d6f4759b3e63c30e7fb8a146096164285317fb6e3bcd6c1d` (CI #412, shodné se SHA256SUMS.txt v artefaktu).
+
+Telefon: **NEOVĚŘENO** – nic z noci neprošlo telefonem. Ověřit s vlastním výpisem: „kolik jsem utratil mimo jídlo“, „o kolik víc v listopadu než v říjnu“,
+„kolik jsem utratil o víkendu“ → „a v eurech?“ → „kolik je to procent z příjmů?“, „a minulý měsíc?“, „kolik mi zbylo po zaplacení nájmu“, „proč?“ po každé z nich.
+
+Návrhy (soudržnost) na den: (1) „kolik mi zbylo po zaplacení ponožek“ (neznámá věc) stále propadne do salda – stejná oprava jako u nájmu, až po sondě;
+(2) procento z příjmů u jednoho měsíce dělí příjmy celého výpisu – rozhodnout, zda brát příjmy téhož měsíce (sjednotit přes Statement.monthsIn);
+(3) „minulý / tento měsíc“ zatím Statement.monthsIn nezná (průměr na den pak bere celý výpis).
