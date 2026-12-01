@@ -383,7 +383,7 @@ object Statement {
         }
         // výpočet / hypotéza, ne dotaz na výpis: „kolik BYCH platil za hypotéku 3 mil.“, „kdybych utratil 500 Kč denně“, „kolik zbylo z 30 000 po 12 500“
         // (podmiňovací / budoucí tvar nebo vlastní čísla v otázce – letopočet „v říjnu 2026“ se nepočítá) → kalkulačka / model
-        if (Regex("\\b(bych|bys|by|bysme|bychom|kdyby\\w*|budu|bude|budes|budeme|budou)\\b").containsMatchIn(q) || Regex("\\d").containsMatchIn(q.replace(Regex("\\b(19|20)\\d{2}\\b"), "").replace(LAST_N, " "))) return null
+        if (Regex("\\b(bych|bys|by|bysme|bychom|kdyby\\w*|budu|bude|budes|budeme|budou)\\b").containsMatchIn(q) || Regex("\\d").containsMatchIn(q.replace(Regex("\\b(19|20)\\d{2}\\b"), "").replace(LAST_N, " ").replace(DATE_RANGE, " "))) return null
         // příjmy / úspora z VÝPISU jen u osobní otázky („kolik MI přišlo“, „jaké MÁM příjmy“, „kolik JSEM ušetřil“) – „minimální mzda“, „příjmy státního rozpočtu“, „bilance obchodu ČR“ nejsou dotaz na výpis
         val personal = Regex("\\b(mi|mne|me|jsem|jsme|jsi|mam|mame|muj|moje|moji|meho|nam|nas|nase|nasi)\\b").containsMatchIn(q)
         val incomeQ = personal && Regex("\\b(kolik|jak[ey]|jaky|celkem|prehled|souhrn)\\b").containsMatchIn(q) && Regex("prijm|prislo|prisl[ay]|dosl[oa]|vydelal|mzd[auy]|vyplat|dostal jsem").containsMatchIn(q)
@@ -393,7 +393,8 @@ object Statement {
         if (!incomeQ && !saldoQ && !biggestQ && !Regex("utrat|utraci|utracim|utracel|\\bstal[oa]?\\b|dal[a]? jsem|zaplatil|platil|vydaj|vydal").containsMatchIn(q)) return null
         // dva a víc měsíců („v říjnu a v listopadu“, „o kolik víc v listopadu než v říjnu“) → stejná otázka pro každý měsíc zvlášť + rozdíl
         // (dřív se vzal jen první nalezený měsíc – tichá chybná odpověď)
-        val named = MONTH_RX.indices.filter { MONTH_RX[it].containsMatchIn(q) }
+        val qm = DATE_RANGE.replace(q, " ")  // „od 20. října do 5. listopadu“ je rozsah dní, ne dva měsíce
+        val named = MONTH_RX.indices.filter { MONTH_RX[it].containsMatchIn(qm) }
         if (named.size >= 2) {
             val one = named.map { m -> m to spendQuery(t, MONTH_RX.foldIndexed(q) { i, acc, rx -> if (i == m) acc else rx.replace(acc, " ") }, null, today) }
             if (one.any { it.second == null }) return null
@@ -408,7 +409,7 @@ object Statement {
         }
         // měsíc v dotazu („v říjnu“, „za listopad“, „minulý / tento měsíc“) → jen pohyby toho měsíce (data v tabulce jsou ISO rrrr-mm-dd)
         val months = tableMonths(t)
-        val ym: String? = monthOf(months, q)
+        val ym: String? = monthOf(months, qm)
         fun label(m: String) = monthLabel(m)
         // „o víkendu“ / „ve všední dny“ → jen pohyby ze sobot a nedělí / z pondělí až pátku (dřív se ignorovalo – celé období)
         val weekend: Boolean? = when { Regex(WEEKEND).containsMatchIn(q) -> true; Regex(WEEKDAYS).containsMatchIn(q) -> false; else -> null }
@@ -545,7 +546,11 @@ object Statement {
     fun amountCol(t: Value.Table): Int = t.headers.indexOfFirst { cz.axiom.vega.base.Text.fold(it).lowercase().startsWith("castk") }
     fun descCol(t: Value.Table): Int = t.headers.indexOfFirst { cz.axiom.vega.base.Text.fold(it).lowercase().startsWith("popis") }
     /** Fráze relativních dnů – nejsou předmětem útraty („za posledních 7 dní“ není „za jídlo“). */
-    private val DAY_WORDS = Regex("\\b(za\\s+)?posledn\\w*\\s+(\\d{1,3}\\s+dn\\w*|tyd\\w*)|\\bza tyden\\b|\\b(tento|tenhle|tomto|tomhle|minul\\w*|predchozi\\w*) tyd\\w*|\\b(predevcirem|vcera|dnes)\\b|\\bve? (pondeli|uter[yi]|stred[ua]|ctvrte?k|pate?k|sobot[ua]|nedel[ie])\\b")
+    private val DAY_WORDS = Regex(DATE_RANGE_P + "|\\b(za\\s+)?posledn\\w*\\s+(\\d{1,3}\\s+dn\\w*|tyd\\w*)|\\bza tyden\\b|\\b(tento|tenhle|tomto|tomhle|minul\\w*|predchozi\\w*) tyd\\w*|\\b(predevcirem|vcera|dnes)\\b|\\bve? (pondeli|uter[yi]|stred[ua]|ctvrte?k|pate?k|sobot[ua]|nedel[ie])\\b")
+    /** Explicitní rozsah: „od 20. listopadu“, „od 1. 11. do 15. 11.“, „do 10. 11.“ (den + měsíc číslem nebo slovem, volitelně rok). */
+    private const val DATE_ONE = "(\\d{1,2})\\.\\s?(?:(\\d{1,2})\\.|(\\p{L}{4,}))(?:\\s?(\\d{4}))?"
+    private const val DATE_RANGE_P = "\\bod\\s+$DATE_ONE(?:\\s+do\\s+$DATE_ONE)?|\\bdo\\s+$DATE_ONE"
+    private val DATE_RANGE = Regex(DATE_RANGE_P)
     private val LAST_N = Regex("\\bposledn\\w*\\s+(\\d{1,3})\\s+dn\\w*")
     private val WEEKDAY_RX = listOf("pondeli", "uter[yi]", "stred[ua]", "ctvrte?k", "pate?k", "sobot[ua]", "nedel[ie]")
     /** Relativní dny od [today] („včera“, „v sobotu“, „tento / minulý týden“, „posledních 7 dní“) → (od, do, popis do odpovědi); null = otázka žádné nemá. */
@@ -555,6 +560,18 @@ object Statement {
         fun d(x: java.time.LocalDate) = "${x.dayOfMonth}. ${x.monthValue}."
         fun one(x: java.time.LocalDate, w: String) = Triple(x, x, "$w (${d(x)})")
         val mon = today.minusDays((today.dayOfWeek.value - 1).toLong())
+        DATE_RANGE.find(q)?.let { m ->
+            val g = m.groupValues
+            fun at(dd: String, mm: String, word: String, yy: String): java.time.LocalDate? {
+                val mo = mm.toIntOrNull() ?: MONTH_RX.indexOfFirst { it.matches(word) }.takeIf { it >= 0 }?.plus(1) ?: return null
+                val y = yy.toIntOrNull() ?: today.year
+                return runCatching { java.time.LocalDate.of(y, mo, dd.toInt()) }.getOrNull()?.let { if (yy.isEmpty() && it.isAfter(today)) it.minusYears(1) else it }
+            }
+            return if (g[1].isNotEmpty()) { val from = at(g[1], g[2], g[3], g[4]) ?: return null
+                val to = if (g[5].isNotEmpty()) at(g[5], g[6], g[7], g[8]) ?: return null else today
+                Triple(from, to, "od ${d(from)} do ${d(to)}") }
+            else { val to = at(g[9], g[10], g[11], g[12]) ?: return null; Triple(java.time.LocalDate.of(1900, 1, 1), to, "do ${d(to)}") }
+        }
         LAST_N.find(q)?.groupValues?.get(1)?.toInt()?.takeIf { it in 1..366 }?.let { n -> return Triple(today.minusDays(n - 1L), today, "za posledních $n dní (${d(today.minusDays(n - 1L))}–${d(today)})") }
         return when {
             Regex("\\bpredevcirem\\b").containsMatchIn(q) -> one(today.minusDays(2), "předevčírem")

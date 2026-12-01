@@ -74,4 +74,14 @@ class MerchantQueryTest {
         val today = java.time.LocalDate.of(2026, 11, 19)
         Statement.spendQuery(t, "a za jídlo?", "kolik jsem utratil minulý týden", today)!!.let { assertTrue(it, it.contains("minulý týden")) }
     }
+    /** Den 1. 12.: explicitní rozsah dat („od 15. listopadu“, „od 1. 11. do 15. 11.“) – dřív číslo v otázce výpis vypnulo (bez modelu nic). */
+    @Test fun explicitDateRange() {
+        val today = java.time.LocalDate.of(2026, 11, 19)
+        fun f(q: String) = Statement.spendQuery(t, q, null, today)?.replace('\u00A0', ' ')?.replace('\u202F', ' ') ?: "null"
+        f("kolik jsem utratil od 15. listopadu").let { assertTrue(it, it.contains("od 15. 11. do 19. 11.") && it.contains("**−3 659,00 Kč**")) }
+        f("kolik jsem utratil od 1. 11. do 15. 11.").let { assertTrue(it, it.contains("od 1. 11. do 15. 11.") && it.contains("**−12 959,50 Kč**")) }
+        f("kolik jsem utratil do 10. 11.").let { assertTrue(it, it.contains("do 10. 11.") && it.contains("**−13 959,50 Kč**")) }
+        // výpočet s vlastním číslem dál není dotaz na výpis
+        org.junit.Assert.assertEquals("null", f("kolik bych utratil, kdybych platil 500 Kč denně"))
+    }
 }
