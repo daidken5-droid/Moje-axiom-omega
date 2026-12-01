@@ -439,4 +439,13 @@ class MindTest {
         ans("kolik procent z příjmů jsem utratil mimo jídlo").let { assertEquals("výpis s výpočtem", it.skill); assertTrue(it.why.contains("„mimo jídlo“"), it.why) }
         ans("kolik je to procent z příjmů?", "kolik jsem utratil v říjnu").let { assertTrue(it.why.contains("„v říjnu“"), it.why) }
     }
+    /** Den 1. 12. (soudržnost): výběr měsíce byl ve výpisu dvakrát – druhá kopie (Statement.monthsIn) neznala „minulý / tento měsíc“. */
+    @Test fun relativeMonthUsesTheSamePeriodInCalculation() {
+        val tb = cz.axiom.vega.core.Value.Table(listOf("Datum", "Částka", "Popis"), listOf(listOf("2026-10-02", "-400,00", "Albert"), listOf("2026-10-20", "-259,00", "Netflix"),
+            listOf("2026-11-01", "-250,00", "Albert Praha"), listOf("2026-11-03", "-1 000,00", "Lidl"), listOf("2026-11-05", "30 000,00", "Výplata")))
+        val a = assertIs<Mind.Answer>(Mind.decide(Mind.Turn("kolik jsem utratil minulý měsíc za den v průměru", now, table = tb))).text.replace('\u00A0', ' ').replace('\u202F', ' ')
+        assertTrue(a.contains("říjen 2026") && a.contains("**34,68 Kč za den**") && a.contains("19 dní"), a)
+        val b = assertIs<Mind.Answer>(Mind.decide(Mind.Turn("kolik jsem utratil tento měsíc za den v průměru", now, table = tb))).text.replace('\u00A0', ' ').replace('\u202F', ' ')
+        assertTrue(b.contains("listopad 2026") && b.contains("5 dní"), b)
+    }
 }

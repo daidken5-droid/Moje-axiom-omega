@@ -642,3 +642,8 @@ Telefon: **NEOVĚŘENO** – nic z noci neprošlo telefonem. Ověřit s vlastní
 Návrhy (soudržnost) na den: (1) „kolik mi zbylo po zaplacení ponožek“ (neznámá věc) stále propadne do salda – stejná oprava jako u nájmu, až po sondě;
 (2) procento z příjmů u jednoho měsíce dělí příjmy celého výpisu – rozhodnout, zda brát příjmy téhož měsíce (sjednotit přes Statement.monthsIn);
 (3) „minulý / tento měsíc“ zatím Statement.monthsIn nezná (průměr na den pak bere celý výpis).
+
+## Den 1. 12. 2026 (úterý) – oblasti: dopoledne výpisy z banky, CSV, PDF/OCR, přílohy, export (fuzz + nové tvary bank); odpoledne UI – audit 360 px, robust, xss, toky (Upravit/Znovu/Kopírovat/hledání)
+Start 05:58: větev čistá na d04a774, CI #413 zelené. Testy 601/0, UI 6/6. Telefon NEOVĚŘENO.
+Výchozí měřítka dne (`cohesion.cjs`): 2 akcí z víc míst (pick: úvod + „+“; findDocs: úvod + „+“), přepínač Bez sítě 1×, ruční kopie normalizace 0, rozhodovací místa v Ops 0 (cíl 2), volání jádra 2 (cíl 2), zápisy do deníku 1, čtení částky v jádře 1, rozpoznání sloupců výpisu 2, nástroje 18.
+První kolo = soudržnost: výběr měsíce z otázky je ve výpisu dvakrát (spendQuery × Statement.monthsIn, druhá kopie nezná „minulý / tento měsíc“ – návrh (3) z noci).

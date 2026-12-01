@@ -394,13 +394,8 @@ object Statement {
             return parts.joinToString("\n") { "• $it" } + diff + "\n_Každý měsíc spočítán zvlášť z tabulky výpisu, bez modelu._"
         }
         // měsíc v dotazu („v říjnu“, „za listopad“, „minulý / tento měsíc“) → jen pohyby toho měsíce (data v tabulce jsou ISO rrrr-mm-dd)
-        val months =t.rows.mapNotNull { r -> r.getOrNull(0)?.takeIf { Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(it) }?.take(7) }.distinct().sorted()
-        val mi = MONTH_RX.indexOfFirst { it.containsMatchIn(q) }
-        val ym: String? = when {
-            mi >= 0 -> months.lastOrNull { it.endsWith("-%02d".format(mi + 1)) } ?: "?-%02d".format(mi + 1)
-            Regex("(tento|tenhle|letosni|tomto|tomhle) mesic|tento mesic|tomto mesici|tenhle mesic").containsMatchIn(q) -> months.lastOrNull()
-            Regex("minul(y|em|ej) mesic|minulem mesici|predchozi mesic").containsMatchIn(q) -> months.dropLast(1).lastOrNull() ?: months.lastOrNull()?.let { java.time.YearMonth.parse(it).minusMonths(1).toString() }
-            else -> null }
+        val months = tableMonths(t)
+        val ym: String? = monthOf(months, q)
         fun label(m: String) = m.substringAfter('-').toInt().let { MONTH_NAMES[it - 1] } + (m.substringBefore('-').takeIf { it != "?" }?.let { " $it" } ?: "")
         // „o víkendu“ / „ve všední dny“ → jen pohyby ze sobot a nedělí / z pondělí až pátku (dřív se ignorovalo – celé období)
         val weekend: Boolean? = when { Regex(WEEKEND).containsMatchIn(q) -> true; Regex(WEEKDAYS).containsMatchIn(q) -> false; else -> null }
@@ -530,8 +525,21 @@ object Statement {
     /** Měsíce (rrrr-mm) pojmenované v otázce, jak je vybírá výpis – aby výpočty nad útratou (průměr na den, rok) braly STEJNÉ období. */
     fun monthsIn(t: Value.Table, raw: String): List<String> {
         val q = cz.axiom.vega.base.Text.fold(raw).lowercase()
-        val months = t.rows.mapNotNull { r -> r.getOrNull(0)?.takeIf { Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(it) }?.take(7) }.distinct().sorted()
-        return MONTH_RX.indices.filter { MONTH_RX[it].containsMatchIn(q) }.mapNotNull { mi -> months.lastOrNull { it.endsWith("-%02d".format(mi + 1)) } }
+        val months = tableMonths(t)
+        val named = MONTH_RX.indices.filter { MONTH_RX[it].containsMatchIn(q) }
+        return if (named.size >= 2) named.mapNotNull { mi -> months.lastOrNull { it.endsWith("-%02d".format(mi + 1)) } }
+        else listOfNotNull(monthOf(months, q)?.takeIf { !it.startsWith("?") })
+    }
+    /** Měsíce výpisu (rrrr-mm) seřazené – data v tabulce jsou ISO rrrr-mm-dd. */
+    private fun tableMonths(t: Value.Table): List<String> = t.rows.mapNotNull { r -> r.getOrNull(0)?.takeIf { Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(it) }?.take(7) }.distinct().sorted()
+    /** JEDINÝ výběr měsíce z otázky („v říjnu“, „tento / minulý měsíc“) pro výpis i výpočty nad ním (dřív kopie v monthsIn bez relativních měsíců). „?-mm“ = měsíc ve výpisu není. */
+    private fun monthOf(months: List<String>, q: String): String? {
+        val mi = MONTH_RX.indexOfFirst { it.containsMatchIn(q) }
+        return when {
+            mi >= 0 -> months.lastOrNull { it.endsWith("-%02d".format(mi + 1)) } ?: "?-%02d".format(mi + 1)
+            Regex("(tento|tenhle|letosni|tomto|tomhle) mesic|tento mesic|tomto mesici|tenhle mesic").containsMatchIn(q) -> months.lastOrNull()
+            Regex("minul(y|em|ej) mesic|minulem mesici|predchozi mesic").containsMatchIn(q) -> months.dropLast(1).lastOrNull() ?: months.lastOrNull()?.let { java.time.YearMonth.parse(it).minusMonths(1).toString() }
+            else -> null }
     }
     private val GENERIC = listOf("jidl", "potravin", "bydlen", "najem", "najm", "energi", "elektri", "plyn", "vod", "benzin", "naft", "palivo", "doprav", "restaura", "obed", "kafe", "kav",
         "zdravi", "lek", "drogeri", "obleceni", "nakup", "telefon", "mobil", "internet", "predplat", "pojist", "det", "skol", "volny", "zabav", "kultur", "sport", "dovolen", "hotovost", "uver", "hypotek", "dan", "urad", "poplat")
