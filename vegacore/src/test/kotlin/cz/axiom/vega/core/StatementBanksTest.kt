@@ -42,6 +42,18 @@ class StatementBanksTest {
         // starý uložený postup (bez directionCol) se načte beze změny
         assertEquals(-1, Statement.ParserSpec.parse(Statement.ParserSpec(";", true, 0, 1, listOf(2)).json().replace(",\"directionCol\":-1", "")).directionCol)
     }
+    /** Den 1. 12.: Raiffeisen – popis bral „Název účtu“ (VLASTNÍ účet) a typ platby, „Název obchodníka“ až na konci se ztratil (kategorie i „v Albertu“ nefungovaly). */
+    @Test fun merchantColumnBeatsOwnAccountName() {
+        val csv = "Datum provedení;Datum zaúčtování;Číslo účtu;Název účtu;Kategorie transakce;Číslo protiúčtu;Název protiúčtu;Typ transakce;Zpráva;Poznámka;VS;KS;SS;Zaúčtovaná částka;Měna účtu;Původní částka a měna;Poplatek;Id transakce;Vlastní poznámka;Název obchodníka;Město\n" +
+            "02.11.2026;03.11.2026;123/5500;Běžný;Nákup;;;Platba kartou;;;;;;-1 250,00;CZK;-1 250,00 CZK;0,00;1;;ALBERT;Praha\n"
+        val t = Statement.process(csv, Statement.detect(csv).spec!!).table
+        val desc = t.rows[0][Statement.descCol(t)]
+        org.junit.Assert.assertTrue(desc, desc.contains("ALBERT") && !desc.contains("Běžný"))
+        // Air Bank / Fio beze změny
+        val air = "\"Datum provedení\";\"Směr úhrady\";\"Typ úhrady\";\"Měna účtu\";\"Částka v měně účtu\";\"Název protistrany\";\"Zpráva pro příjemce\"\n\"02.11.2026\";\"Odchozí\";\"Platba kartou\";\"CZK\";\"-1 250,00\";\"ALBERT\";\"\"\n"
+        val ta = Statement.process(air, Statement.detect(air).spec!!).table
+        assertEquals("Platba kartou · ALBERT", ta.rows[0][Statement.descCol(ta)])
+    }
 }
 
 class JsonToolEdgeTest {
