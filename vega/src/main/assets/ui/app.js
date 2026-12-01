@@ -296,7 +296,7 @@ function card(c, isLast) {
 /* ------------------------------------------------------------------ návrhy pod vstupem (max 4, jen co dává smysl teď) */
 /** Návrhy jen když něco konkrétního čeká (přiložený soubor, uložitelný výsledek) – nejvýš 3. Prázdná plocha je čistá. */
 /** Otázka pro porovnání návrhů: malá písmena, bez interpunkce a mezer navíc („Za co utrácím nejvíc?“ = „za co utrácím nejvíc“). */
-const normQ = t => String(t || '').toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
+const normQ = t => fold(t).replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
 function chips() {
   if (S.tool || S.busy) return [];
   const f = S.files[S.files.length - 1];
@@ -1331,10 +1331,10 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('input', e => {
   if (e.target.id === 'input') { autosize(); renderChips(); document.body.classList.add('typing'); clearTimeout(S.typingT); S.typingT = setTimeout(() => document.body.classList.remove('typing'), 900); }
-  if (e.target.id === 'chatq') { const q = e.target.value.trim().toLowerCase(); const l = $('#chatlist'); if (!l) return;
+  if (e.target.id === 'chatq') { const q = fold(e.target.value); const l = $('#chatlist'); if (!l) return;
     const byTitle = titleHits(S.allChats || [], q);
     l.innerHTML = byTitle.map(chatRow).join('') || '<div class="dnote">Hledám…</div>';
-    clearTimeout(S.chatqT); if (q.length >= 2) S.chatqT = setTimeout(() => { if ($('#chatq')?.value.trim().toLowerCase() !== q) return;
+    clearTimeout(S.chatqT); if (q.length >= 2) S.chatqT = setTimeout(() => { if (fold($('#chatq')?.value) !== q) return;
       const hits = (call('searchChats', q) || []).filter(h => !byTitle.some(c => c.id === h.id));
       l.innerHTML = byTitle.map(chatRow).join('') + hits.map(h => chatRow(h).replace('</button>', `<small class="note" style="display:block">…${esc(h.snippet)}…</small></button>`)).join('') || '<div class="dnote">Nic nenalezeno</div>'; }, 250);
     return; }

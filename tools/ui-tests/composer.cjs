@@ -117,6 +117,8 @@ assert.ok(!/data-act="regen"/.test(field('#stream').innerHTML),'odpověď jádra
 // 1. 12.: hledání názvu konverzace a nástroje bez diakritiky jako hledání v obsahu (Text.norm v Ops) – „pocasi“ najde „Počasí v Brně“
 assert.equal(run("titleHits([{id:'1',title:'Počasí v Brně'},{id:'2',title:'Výpis'}],'pocasi').map(c=>c.id).join()"),'1');
 assert.equal(run("titleHits([{id:'1',title:'Počasí'}],'').length"),1);
+// 1. 12. odpoledne: návrh pod vstupem zmizí i po otázce napsané bez diakritiky (normQ přes fold)
+assert.equal(run("normQ('Za co utrácím nejvíc?')"),run("normQ('za co utracim nejvic')"));
 // kolo 19: návrh na už položenou otázku (po kartě výpisu) zmizí, ostatní zůstanou; nová karta = znovu všechny
 const stc={type:'run',run:'r9',value:{kind:'TABLE',headers:['Měsíc','Příjmy','Výdaje','Saldo','Pohybů'],rows:[]}};
 mock.messages=[{role:'user',text:'Zpracuj výpis z banky.'},{role:'vega',text:'Výpis zpracován.',card:stc},{role:'user',text:'za co utrácím nejvíc'},{role:'vega',text:'Nejvíc utrácíš za: **Bydlení**.\n_bez modelu_'}];
