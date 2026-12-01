@@ -251,7 +251,7 @@ internal val statementCalc = object : Skill {
         // víc měsíců („v říjnu a v listopadu“) = řádky „• …“ – sečíst je (dřív jen první částka); řádek „Rozdíl“ se nepočítá
         val each = base.text.lines().filter { it.startsWith("• ") }.mapNotNull { l -> BOLD_KC.find(l)?.let { kcValue(it.groupValues[1]) } }
         val spent = if (each.size >= 2) each.sumOf { kotlin.math.abs(it) } else kotlin.math.abs(kcValue((BOLD_KC.find(base.text) ?: return null).groupValues[1]) ?: return null)
-        val ai = tb.headers.indexOfFirst { cz.axiom.vega.base.Text.query(it).startsWith("castk") }.takeIf { it >= 0 } ?: return null
+        val ai = cz.axiom.vega.core.Statement.amountCol(tb).takeIf { it >= 0 } ?: return null
         // dny ze STEJNÉHO období jako otázka (měsíc z otázky), ne z celého výpisu
         val months = cz.axiom.vega.core.Statement.monthsIn(tb, core)
         val dates = tb.rows.filter { r -> months.isEmpty() || months.any { m -> r.getOrNull(0)?.startsWith(m) == true } }.mapNotNull { r -> r.getOrNull(0)?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() } }
@@ -270,7 +270,7 @@ internal val statementCalc = object : Skill {
         // taková platba ve výpisu není → říct to (dřív null → „výpis“ odpověděl celkovým saldem, jako by to byla odpověď)
         val m = BOLD_KC.find(base.text) ?: return Answer(base.text, name, Source.VYPIS, "kombinace: útrata za „$what“ ve výpisu není, odečíst není co")
         val spent = kotlin.math.abs(kcValue(m.groupValues[1]) ?: return null)
-        val ai = tb.headers.indexOfFirst { cz.axiom.vega.base.Text.query(it).startsWith("castk") }.takeIf { it >= 0 } ?: return null
+        val ai = cz.axiom.vega.core.Statement.amountCol(tb).takeIf { it >= 0 } ?: return null
         val inc = income(tb, ai)
         if (inc <= 0) return null
         return Answer(base.text + "\nZ příjmů ${money(inc)} po této útratě zbude **${money(inc - spent)}** (ostatní výdaje nezapočteny).",

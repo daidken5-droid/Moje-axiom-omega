@@ -31,10 +31,12 @@ const mindSrc = fs.readdirSync(path.join(root, 'vegacore/src/main/kotlin/cz/axio
 const ktWalk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? ktWalk(path.join(d, e.name)) : e.name.endsWith('.kt') ? [fs.readFileSync(path.join(d, e.name), 'utf8')] : []);
 const coreSrc = ktWalk(path.join(root, 'vegacore/src/main/kotlin')).join('\n');
 const amountCopies = (coreSrc.match(/u00A0.{0,4}u202F/g) || []).length;
+// 1. 12. noc (kolo soudržnosti): sloupec „Částka“ / „Popis“ výpisu se pozná jen v Statement.amountCol / descCol (dřív 14 ručních kopií ve 4 souborech, každá s jinou zálohou)
+const columnCopies = (kt.match(/startsWith\("(castk|popis)"\)/g) || []).length;
 // zpomalit nástroje: nový ToolDef jen s odůvodněním v PLAN-DEN.md
 const tools = (fs.readFileSync(path.join(root, 'vegacore/src/main/kotlin/cz/axiom/vega/core/Tools.kt'), 'utf8').match(/ToolDef\("/g) || []).length;
-const BUDGET = { duplicateActions: 2, airgapSwitches: 1, foldCopies: 0, decisionPoints: 0, coreCalls: 2, journalCopies: 1, amountCopies: 1, tools: 18 }; // 29. 11. – jen dolů
-console.log(`Soudržnost: ${dup.length} akcí z víc míst (${dup.map(([a, s]) => `${a}: ${s.join(' + ')}`).join('; ')}), přepínač Bez sítě ${airgapSwitches}×, ruční kopie normalizace ${foldCopies}, rozhodovací místa v Ops ${decisionPoints} (cíl 2), volání jádra ${coreCalls} (cíl 2), zápisy do deníku ${journalCopies}, čtení částky v jádře ${amountCopies}, nástroje ${tools}.`);
+const BUDGET = { duplicateActions: 2, airgapSwitches: 1, foldCopies: 0, decisionPoints: 0, coreCalls: 2, journalCopies: 1, amountCopies: 1, columnCopies: 2, tools: 18 }; // 29. 11. – jen dolů
+console.log(`Soudržnost: ${dup.length} akcí z víc míst (${dup.map(([a, s]) => `${a}: ${s.join(' + ')}`).join('; ')}), přepínač Bez sítě ${airgapSwitches}×, ruční kopie normalizace ${foldCopies}, rozhodovací místa v Ops ${decisionPoints} (cíl 2), volání jádra ${coreCalls} (cíl 2), zápisy do deníku ${journalCopies}, čtení částky v jádře ${amountCopies}, rozpoznání sloupců výpisu ${columnCopies}, nástroje ${tools}.`);
 assert.ok(dup.length <= BUDGET.duplicateActions, `přibyl překryv vstupů (${dup.length} > ${BUDGET.duplicateActions}) – viz SOUDRZNOST.md`);
 assert.ok(airgapSwitches <= BUDGET.airgapSwitches, `přibyl další přepínač Bez sítě (${airgapSwitches})`);
 assert.ok(foldCopies <= BUDGET.foldCopies, `přibyla ruční kopie normalizace textu (${foldCopies} > ${BUDGET.foldCopies}) – použij společnou funkci`);
@@ -42,4 +44,5 @@ assert.ok(decisionPoints <= BUDGET.decisionPoints, `přibylo rozhodovací místo
 assert.ok(coreCalls <= BUDGET.coreCalls, `přibylo volání jádra v Ops (${coreCalls} > ${BUDGET.coreCalls}) – rozšiř kontext obratu jednoho volání (SOUDRZNOST.md K4)`);
 assert.ok(journalCopies <= BUDGET.journalCopies, `přibyla ruční kopie zápisu rozhodnutí do deníku (${journalCopies} > ${BUDGET.journalCopies}) – použij Ops.coreDone`);
 assert.ok(amountCopies <= BUDGET.amountCopies, `přibyla ruční kopie čtení částky v jádře (${amountCopies} > ${BUDGET.amountCopies}) – použij společnou funkci CzNum.kc / CzNum.boldKc`);
+assert.ok(columnCopies <= BUDGET.columnCopies, `přibyla ruční kopie rozpoznání sloupce výpisu (${columnCopies} > ${BUDGET.columnCopies}) – použij Statement.amountCol / descCol`);
 assert.ok(tools <= BUDGET.tools, `přibyl nástroj (${tools} > ${BUDGET.tools}) – nové nástroje zpomalit, odůvodni v PLAN-DEN.md`);

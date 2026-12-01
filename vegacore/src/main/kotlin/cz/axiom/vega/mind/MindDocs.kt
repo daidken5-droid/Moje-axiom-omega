@@ -29,7 +29,7 @@ internal val export = object : Skill {
     private val verb = Regex("\\b(uloz|ulozit|exportuj|export|stahni|posli|poslat|dej|preved|prevest|chci|udelej|vytvor|potrebuju|muzes|hod)")
     override fun answer(t: Turn): Decision? {
         val tb = t.table ?: return null
-        if (tb.headers.none { cz.axiom.vega.base.Text.query(it).startsWith("castk") }) return null
+        if (cz.axiom.vega.core.Statement.amountCol(tb) < 0) return null
         val q = cz.axiom.vega.base.Text.query(t.text)
         if (!target.containsMatchIn(q) || !verb.containsMatchIn(q)) return null
         val st = cz.axiom.vega.core.Statement

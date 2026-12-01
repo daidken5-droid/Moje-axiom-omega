@@ -2006,7 +2006,7 @@ Umíš: rozhovor, učení, plánování, psaní, čísla, oponenturu. Nástroje 
             if (back.rows.size != rows) throw java.io.IOException("zpětně přečteno ${back.rows.size} z $rows řádků")
             // výpis: uložený je souhrn, pohyby jsou v prvním kroku → poradit, jak dostat celé pohyby / kategorie
             val first = run(runId)?.results?.firstOrNull()?.value as? Value.Table
-            val hint = if (first != null && first !== run(runId)?.last && first.headers.any { cz.axiom.vega.base.Text.fold(it).lowercase().startsWith("castk") })
+            val hint = if (first != null && first !== run(runId)?.last && Statement.amountCol(first) >= 0)
                 "\nVšechny pohyby (${first.rows.size}) uložím na „ulož pohyby do Excelu“, výdaje podle kategorií na „ulož kategorie do Excelu“." else ""
             reply(chat, (if (intro.isNotBlank()) "$intro\n\n" else "") + "Uloženo: **${r.getString("name")}** (${cz.axiom.vega.base.Text.plural(rows, "řádek", "řádky", "řádků")}, ověřeno zpětným přečtením)${if (r.optBoolean("public")) " – najdeš ho ve Stažené/VEGA" else ""}.$hint",
                 JSONObject().put("type", "file").put("name", r.getString("name")).put("rows", rows))
