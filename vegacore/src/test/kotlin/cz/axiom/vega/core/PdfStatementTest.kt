@@ -70,3 +70,16 @@ class PdfStatementTest {
         assertNull(Statement.fromPdfText("02.11.  Albert  -489,90\n05.11.  Mzda  35 000,00"))
     }
 }
+
+/** Den 1. 12.: PDF výpis s platbou v cizí měně („LIDL BERLIN −12,50 EUR −312,50“) – vzala se původní částka v EUR jako koruny. */
+class PdfForeignAmountTest {
+    @org.junit.Test fun foreignOriginalThenAccountAmount() {
+        val c = Statement.fromPdfText("02.11.2026 LIDL BERLIN -12,50 EUR -312,50\n05.11.2026 MZDA 30 000,00\n")!!
+        val r = Statement.process(c.csv, Statement.detect(c.csv).spec!!)
+        org.junit.Assert.assertEquals(-312.5, r.expense, 0.001)
+        org.junit.Assert.assertTrue(r.table.rows[0].toString(), r.table.rows[0].joinToString().contains("12,50 EUR"))
+        // se zůstatkem (3 čísla) beze změny: pohyb = předposlední, zůstatek = poslední
+        val b = Statement.fromPdfText("02.11.2026 LIDL BERLIN -12,50 EUR -312,50 4 687,50\n05.11.2026 MZDA 30 000,00 34 687,50\n03.11.2026 BILLA -100,00 34 587,50\n")!!
+        org.junit.Assert.assertEquals(-412.5, Statement.process(b.csv, Statement.detect(b.csv).spec!!).expense, 0.001)
+    }
+}

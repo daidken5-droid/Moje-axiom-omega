@@ -640,10 +640,13 @@ object Statement {
             val raw = m.date.trim()
             val ds = if (!raw.endsWith(".")) raw else if (year != null) raw + year else continue
             val d = CzNum.date(ds) ?: continue
-            val a = CzNum.parse(m.a) ?: continue
-            val b = m.b.takeIf { it.isNotBlank() }?.let { CzNum.parse(it) }
-            val desc = m.desc.replace(Regex("\\s+"), " ").trim()
-            ls += L(d, desc, a, b, Regex("^[-−+(]|CR|DR").containsMatchIn(m.a.trim()) || m.a.trim().endsWith("-"))
+            // „−12,50 EUR −312,50“: první číslo v CIZÍ měně, druhé bez ní = původní částka + částka v měně účtu (ne pohyb + zůstatek)
+            val foreign = Regex("(EUR|€)\\s*(CR|DR)?$").containsMatchIn(m.a.trim()) && m.b.isNotBlank() && !Regex("EUR|€").containsMatchIn(m.b)
+            val aRaw = if (foreign) m.b else m.a
+            val a = CzNum.parse(aRaw) ?: continue
+            val b = if (foreign) null else m.b.takeIf { it.isNotBlank() }?.let { CzNum.parse(it) }
+            val desc = (m.desc.replace(Regex("\\s+"), " ").trim() + if (foreign) " (${m.a.trim()})" else "").trim()
+            ls += L(d, desc, a, b, Regex("^[-−+(]|CR|DR").containsMatchIn(aRaw.trim()) || aRaw.trim().endsWith("-"))
         }
         if (ls.size < 2) return null
         val notes = ArrayList<String>()
