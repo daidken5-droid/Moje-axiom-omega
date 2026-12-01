@@ -408,7 +408,7 @@ object Statement {
         // měsíc v dotazu („v říjnu“, „za listopad“, „minulý / tento měsíc“) → jen pohyby toho měsíce (data v tabulce jsou ISO rrrr-mm-dd)
         val months = tableMonths(t)
         val ym: String? = monthOf(months, q)
-        fun label(m: String) = m.substringAfter('-').toInt().let { MONTH_NAMES[it - 1] } + (m.substringBefore('-').takeIf { it != "?" }?.let { " $it" } ?: "")
+        fun label(m: String) = monthLabel(m)
         // „o víkendu“ / „ve všední dny“ → jen pohyby ze sobot a nedělí / z pondělí až pátku (dřív se ignorovalo – celé období)
         val weekend: Boolean? = when { Regex(WEEKEND).containsMatchIn(q) -> true; Regex(WEEKDAYS).containsMatchIn(q) -> false; else -> null }
         fun isWeekend(d: String) = runCatching { java.time.LocalDate.parse(d).dayOfWeek.value >= 6 }.getOrNull()
@@ -545,6 +545,8 @@ object Statement {
         return if (named.size >= 2) named.mapNotNull { mi -> months.lastOrNull { it.endsWith("-%02d".format(mi + 1)) } }
         else listOfNotNull(monthOf(months, q)?.takeIf { !it.startsWith("?") })
     }
+    /** „2026-11“ → „listopad 2026“ („?-11“ → „listopad“) – jeden zápis měsíce pro výpis i výpočty nad ním. */
+    fun monthLabel(m: String): String = m.substringAfter('-').toInt().let { MONTH_NAMES[it - 1] } + (m.substringBefore('-').takeIf { it != "?" }?.let { " $it" } ?: "")
     /** Měsíce výpisu (rrrr-mm) seřazené – data v tabulce jsou ISO rrrr-mm-dd. */
     private fun tableMonths(t: Value.Table): List<String> = t.rows.mapNotNull { r -> r.getOrNull(0)?.takeIf { Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(it) }?.take(7) }.distinct().sorted()
     /** JEDINÝ výběr měsíce z otázky („v říjnu“, „tento / minulý měsíc“) pro výpis i výpočty nad ním (dřív kopie v monthsIn bez relativních měsíců). „?-mm“ = měsíc ve výpisu není. */

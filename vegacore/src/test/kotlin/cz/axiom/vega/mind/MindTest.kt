@@ -455,4 +455,13 @@ class MindTest {
         assertTrue(!a.text.contains("Ušetřil") && a.text.contains("ponož"), a.text)
         assertEquals("výpis s výpočtem", a.skill)
     }
+    /** Den 1. 12. (návrh z noci): procento z příjmů za měsíc dělilo příjmy CELÉHO výpisu – teď příjmy téhož období; bez nich celý výpis a řekne to. */
+    @Test fun percentOfIncomeUsesTheSamePeriod() {
+        val tb = cz.axiom.vega.core.Value.Table(listOf("Datum", "Částka", "Popis"), listOf(listOf("2026-10-02", "-400,00", "Albert"), listOf("2026-10-05", "20 000,00", "Výplata"),
+            listOf("2026-11-03", "-1 000,00", "Lidl"), listOf("2026-11-05", "30 000,00", "Výplata"), listOf("2026-12-01", "-500,00", "Lidl")))
+        fun ask(q: String) = assertIs<Mind.Answer>(Mind.decide(Mind.Turn(q, now, table = tb))).text.replace('\u00A0', ' ').replace('\u202F', ' ')
+        ask("kolik procent z příjmů jsem utratil v listopadu").let { assertTrue(it.contains("3,33 % příjmů") && it.contains("1 000 Kč z 30 000 Kč"), it) }
+        ask("kolik procent z příjmů jsem utratil v prosinci").let { assertTrue(it.contains("1,00 % příjmů") && it.contains("Za prosinec nejsou příjmy"), it) }
+        ask("kolik procent z příjmů jsem utratil").let { assertTrue(it.contains("3,80 % příjmů") && it.contains("1 900 Kč z 50 000 Kč"), it) }
+    }
 }
