@@ -31,10 +31,20 @@ object Statement {
         val stateCol: Int = -1,
         /** Sloupec s POPLATKEM zvlášť (Revolut „Fee“): odečte se od částky; -1 = není. */
         val feeCol: Int = -1,
+        /** Datum v americkém pořadí měsíc/den/rok („11/15/2026“) – rozhodnuto za CELÝ sloupec v detect (dvojznačné „02/11“ zůstává den/měsíc). */
+        val monthFirst: Boolean = false,
     ) {
         fun json() = Json.encodeToString(serializer(), this)
         companion object { fun parse(s: String) = Json.decodeFromString(serializer(), s) }
     }
+
+    private val SLASH_DATE = Regex("^(\\d{1,2})/(\\d{1,2})/(\\d{4})(.*)$")
+    /** Sloupec dat „a/b/rrrr“: měsíc první, když někde b > 12 a nikde a > 12 (jinak český den/měsíc). */
+    private fun monthFirst(vals: List<String>): Boolean {
+        val m = vals.mapNotNull { SLASH_DATE.find(it.trim())?.groupValues?.let { g -> g[1].toInt() to g[2].toInt() } }
+        return m.isNotEmpty() && m.any { it.second > 12 } && m.none { it.first > 12 }
+    }
+    private fun swapMonthDay(v: String): String = SLASH_DATE.find(v.trim())?.groupValues?.let { g -> "${g[2]}/${g[1]}/${g[3]}${g[4]}" } ?: v
 
     data class Detection(val spec: ParserSpec?, val headers: List<String>, val warnings: List<String>, val sample: List<List<String>>)
 
@@ -122,7 +132,8 @@ object Statement {
             headerHash = p.headers.joinToString("|") { f(it) }.hashCode().toString(16), columns = namesOf(p.headers, dateCol, amountCol, descCols, currencyCol, debitCol) +
                 (p.headers.getOrNull(directionCol)?.let { mapOf("direction" to f(it)) } ?: emptyMap()) +
                 (p.headers.getOrNull(stateCol)?.let { mapOf("state" to f(it)) } ?: emptyMap()) + (p.headers.getOrNull(feeCol)?.let { mapOf("fee" to f(it)) } ?: emptyMap()),
-            directionCol = directionCol, stateCol = stateCol, feeCol = feeCol) else null
+            directionCol = directionCol, stateCol = stateCol, feeCol = feeCol, monthFirst = monthFirst(p.rows.map { it.getOrElse(dateCol) { "" } })) else null
+        if (spec?.monthFirst == true) warnings += "Datum je v americkém tvaru měsíc/den/rok (např. „${p.rows.firstNotNullOfOrNull { it.getOrNull(dateCol)?.takeIf { v -> SLASH_DATE.matches(v.trim()) } }}“) – převádím."
         return Detection(spec, p.headers, warnings, p.rows.take(5))
     }
 
@@ -214,7 +225,7 @@ object Statement {
         val perCur = LinkedHashMap<String, DoubleArray>() // měna → [příjmy, výdaje, počet]
         p.rows.forEachIndexed { i, r ->
             val line = p.rowLines.getOrElse(i) { i + 2 } + offset
-            val date = r.getOrNull(spec.dateCol)?.let { CzNum.date(it) }
+            val date = r.getOrNull(spec.dateCol)?.let { CzNum.date(if (spec.monthFirst) swapMonthDay(it) else it) }
             var amt = r.getOrNull(spec.amountCol)?.let { CzNum.parse(it, spec.decimalComma) }
             if (spec.debitCol >= 0) {
                 val deb = r.getOrNull(spec.debitCol)?.let { CzNum.parse(it, spec.decimalComma) }
