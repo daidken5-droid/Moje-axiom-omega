@@ -66,4 +66,12 @@ class MerchantQueryTest {
         // bez dnešního data (volání bez kontextu) beze změny
         org.junit.Assert.assertEquals("null", Statement.spendQuery(t, "kolik jsem utratil za posledních 7 dní")?.let { "x" } ?: "null")
     }
+    /** Den 1. 12. (K4/K5): relativní dny jsou OBDOBÍ jako měsíc – „proč?“ je jmenuje, navazující otázka je převezme, nový měsíc / den je nahradí. */
+    @Test fun relativeDaysAreAPeriodInFollowUpAndWhy() {
+        org.junit.Assert.assertEquals("„včera“", Statement.understood("kolik jsem utratil včera"))
+        org.junit.Assert.assertEquals("„minulý týden“, „za jídlo“ (navazuje na předchozí otázku)", Statement.understood("a za jídlo?", "kolik jsem utratil minulý týden"))
+        org.junit.Assert.assertEquals("„v říjnu“ (navazuje na předchozí otázku)", Statement.understood("a v říjnu?", "kolik jsem utratil včera"))
+        val today = java.time.LocalDate.of(2026, 11, 19)
+        Statement.spendQuery(t, "a za jídlo?", "kolik jsem utratil minulý týden", today)!!.let { assertTrue(it, it.contains("minulý týden")) }
+    }
 }

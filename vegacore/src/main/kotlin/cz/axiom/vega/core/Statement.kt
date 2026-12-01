@@ -498,6 +498,8 @@ object Statement {
      * měsíc, víkend / všední dny, vyloučení, předmět („za jídlo“, „v Lidlu“). Nový filtr téhož druhu starý nahrazuje. */
     private val FU_ELLIPSIS = Regex("^a (?:co |kolik |jak )?((?:v|ve|za|u|na|o|mimo|krome|bez|v lidlu|minul\\w*|predchozi|tento|tenhle|celkem|co |prijmy|vydaje)\\b.*)$")
     private val FU_MONTH by lazy { Regex("(?:\\b(?:v|ve|za|na)\\s+)?(?:" + MONTH_RX.joinToString("|") { it.pattern } + ")|\\b(minul\\w*|predchozi|tento|tenhle|tomto|tomhle|letosni)\\s+mesic\\w*") }
+    /** OBDOBÍ otázky: měsíc („v říjnu“, „minulý měsíc“) nebo relativní dny („včera“, „minulý týden“) – nové období staré nahrazuje. */
+    private val FU_PERIOD by lazy { Regex(FU_MONTH.pattern + "|" + DAY_WORDS.pattern) }
     private val FU_WEEK by lazy { Regex("$WEEKEND|$WEEKDAYS") }
     private val FU_EXCL = Regex("\\b(mimo|krome|bez)\\s+\\p{L}{3,}")
     // měna („v eurech“, „v dolarech“) není předmět útraty – řeší ji „výpis v měně“
@@ -510,8 +512,8 @@ object Statement {
         fun picks(s: String): Map<String, List<String>> {
             val q = cz.axiom.vega.base.Text.fold(s).lowercase()
             fun raws(rx: Regex, x: String) = rx.findAll(x).map { s.substring(it.range).trim() }.toList()
-            val blank = listOf(FU_MONTH, FU_WEEK, FU_EXCL).fold(q) { acc, rx -> rx.replace(acc) { " ".repeat(it.value.length) } }
-            return mapOf("m" to raws(FU_MONTH, q), "w" to raws(FU_WEEK, q), "x" to raws(FU_EXCL, q), "s" to raws(FU_SUBJ, blank).take(1)).filterValues { it.isNotEmpty() }
+            val blank = listOf(FU_PERIOD, FU_WEEK, FU_EXCL).fold(q) { acc, rx -> rx.replace(acc) { " ".repeat(it.value.length) } }
+            return mapOf("m" to raws(FU_PERIOD, q), "w" to raws(FU_WEEK, q), "x" to raws(FU_EXCL, q), "s" to raws(FU_SUBJ, blank).take(1)).filterValues { it.isNotEmpty() }
         }
         val cur = picks(raw)
         val follow = prev != null && FU_ELLIPSIS.containsMatchIn(cz.axiom.vega.base.Text.norm(raw).trimEnd('?', '!', '.'))
@@ -521,10 +523,10 @@ object Statement {
         return parts.joinToString(", ") { "„$it“" } + (if (follow) " (navazuje na předchozí otázku)" else "")
     }
     private fun carried(prev: String, part: String): String {
-        fun rest(s: String) = listOf(FU_MONTH, FU_WEEK, FU_EXCL).fold(s) { acc, rx -> rx.replace(acc, " ") }
+        fun rest(s: String) = listOf(FU_PERIOD, FU_WEEK, FU_EXCL).fold(s) { acc, rx -> rx.replace(acc, " ") }
         val subj = { s: String -> FU_SUBJ.find(rest(s))?.value }
         val out = buildList {
-            if (!FU_MONTH.containsMatchIn(part)) FU_MONTH.find(prev)?.let { add(it.value) }
+            if (!FU_PERIOD.containsMatchIn(part)) FU_PERIOD.find(prev)?.let { add(it.value) }
             if (!FU_WEEK.containsMatchIn(part)) FU_WEEK.find(prev)?.let { add(it.value) }
             val newExcl = FU_EXCL.containsMatchIn(part); val newSubj = subj(part) != null
             if (!newExcl && !newSubj) { FU_EXCL.find(prev)?.let { add(it.value) }; subj(prev)?.let { add(it) } }
