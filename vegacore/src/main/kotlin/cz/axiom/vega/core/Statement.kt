@@ -705,17 +705,24 @@ object Statement {
         val notes = ArrayList<String>()
         // dvě čísla na konci: [pohyb, zůstatek] – ověřit návaznost zůstatků (bal[i] = bal[i-1] + pohyb[i])
         val withBal = ls.count { it.b != null } >= ls.size * 0.8
+        // počáteční zůstatek = zůstatek PŘED prvním řádkem – jen s ním jde ověřit (i určit) znaménko prvního pohybu
+        val open = Regex("(?iu)počáteční\\s+(?:zůstatek|stav)[^\\d−+-]{0,30}($PDF_NUM)").find(text)?.let { CzNum.parse(it.groupValues[1]) }
         val amounts: List<Double> = if (withBal) {
             val pairs = ls.filter { it.b != null }
-            val ok = (1 until pairs.size).count { i -> kotlin.math.abs(pairs[i - 1].b!! + pairs[i].a - pairs[i].b!!) < 0.011 }
-            if (pairs.size >= 3 && ok < (pairs.size - 1) * 0.8) {
-                // možná je pořadí obrácené (zůstatek, pohyb) nebo jsou pohyby bez znaménka – zkusit znaménko z rozdílu zůstatků
-                val diffs = (1 until pairs.size).map { i -> pairs[i].b!! - pairs[i - 1].b!! }
-                val unsignedMatch = (1 until pairs.size).count { i -> kotlin.math.abs(kotlin.math.abs(diffs[i - 1]) - kotlin.math.abs(pairs[i].a)) < 0.011 }
-                if (unsignedMatch < (pairs.size - 1) * 0.8) return null
+            val bals = listOfNotNull(open) + pairs.map { it.b!! }   // zůstatky v pořadí; s počátečním je o jeden víc než pohybů
+            val off = if (open != null) 1 else 0
+            val idx = (if (open != null) pairs.indices else 1 until pairs.size).toList()
+            fun prevBal(i: Int) = bals[i + off - 1]
+            val ok = idx.count { i -> kotlin.math.abs(prevBal(i) + pairs[i].a - pairs[i].b!!) < 0.011 }
+            val unsigned = pairs.none { it.signed || it.a < 0 }
+            if (ok < idx.size * 0.8 || (open == null && unsigned)) {
+                // pohyby bez znaménka (Debet / Kredit) – znaménko z rozdílu zůstatků; první pohyb jen s počátečním zůstatkem nebo znaménkem v PDF
+                val diffs = idx.map { i -> pairs[i].b!! - prevBal(i) }
+                val unsignedMatch = idx.indices.count { k -> kotlin.math.abs(kotlin.math.abs(diffs[k]) - kotlin.math.abs(pairs[idx[k]].a)) < 0.011 }
+                if (idx.isEmpty() || unsignedMatch < idx.size * 0.8) return null
                 notes += "Znaménko pohybů jsem určil z průběžného zůstatku (výpis píše částky bez +/−)."
-                listOf(if (pairs[0].signed) pairs[0].a else return null) + diffs
-            } else { notes += "Kontrola proti zůstatku v PDF: ${ok}/${pairs.size - 1} návazností sedí ✓"; pairs.map { it.a } }
+                if (open != null) diffs else listOf(if (pairs[0].signed) pairs[0].a else return null) + diffs
+            } else { notes += "Kontrola proti zůstatku v PDF: ${ok}/${idx.size} návazností sedí ✓"; pairs.map { it.a } }
         } else {
             if (ls.none { it.signed || it.a < 0 }) return null // samé kladné částky bez znaménka a bez zůstatku → nevím, co je výdaj
             ls.map { it.a }

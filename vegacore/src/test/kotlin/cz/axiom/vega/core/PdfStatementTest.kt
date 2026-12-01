@@ -83,3 +83,16 @@ class PdfForeignAmountTest {
         org.junit.Assert.assertEquals(-412.5, Statement.process(b.csv, Statement.detect(b.csv).spec!!).expense, 0.001)
     }
 }
+
+/** Den 1. 12.: PDF se sloupci Debet / Kredit (částky bez znaménka) – výdaj se počítal jako příjem a k tomu „sedí ✓“. Znaménko z počátečního zůstatku. */
+class PdfUnsignedWithOpeningBalanceTest {
+    private fun sums(t: String) = Statement.fromPdfText(t)?.let { c -> Statement.process(c.csv, Statement.detect(c.csv).spec!!).let { it.income to it.expense } }
+    @org.junit.Test fun openingBalanceGivesSigns() {
+        org.junit.Assert.assertEquals(30000.0 to -2000.0, sums("Počáteční zůstatek 5 000,00\nDatum Popis Debet Kredit Zůstatek\n02.11.2026 ALBERT 1 250,00 3 750,00\n05.11.2026 MZDA 30 000,00 33 750,00\n06.11.2026 BILLA 750,00 33 000,00\n"))
+        org.junit.Assert.assertEquals(30000.0 to -1250.0, sums("Počáteční zůstatek 5 000,00\n02.11.2026 ALBERT 1 250,00 3 750,00\n05.11.2026 MZDA 30 000,00 33 750,00\n"))
+        // bez počátečního zůstatku a bez znamének první řádek ověřit nejde → raději nic, než tiše špatně
+        org.junit.Assert.assertNull(sums("02.11.2026 ALBERT 1 250,00 3 750,00\n05.11.2026 MZDA 30 000,00 33 750,00\n"))
+        // znaménka v PDF a návaznost beze změny
+        org.junit.Assert.assertEquals(30000.0 to -1250.0, sums("02.11.2026 ALBERT -1 250,00 3 750,00\n05.11.2026 MZDA 30 000,00 33 750,00\n"))
+    }
+}
