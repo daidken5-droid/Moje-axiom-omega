@@ -91,7 +91,7 @@ internal val statementInCurrency = object : Skill {
                 cz.axiom.vega.calc.CnbRates.convert(tab, kotlin.math.abs(v), "CZK", to)?.let { "${a.groupValues[1].trimStart('−', '-')} Kč ≈ **${Quick.fmtPublic(Math.round(it * 100) / 100.0)} $to**" } } }
             if (conv.isEmpty()) return null
             "\n" + conv.joinToString(" · ") + "\n_(kurz ČNB k ${tab.date}; referenční fixing)_" }
-        return Answer(base.text + note, name, Source.VYPIS, "kombinace dovedností: výpis spočítal útraty v Kč, kurz ČNB je převedl na $to")
+        return Answer(base.text + note, name, Source.VYPIS, "kombinace dovedností: výpis spočítal útraty v Kč, kurz ČNB je převedl na $to" + if (head == "a" && t.prev != null) understoodNote(t.prev, null) else understoodNote(t.text, t.prev))
     }
 }
 
@@ -262,7 +262,7 @@ internal val statementCalc = object : Skill {
                 "To je **${cz.axiom.vega.core.CzNum.format(spent / inc * 100, 2)} % příjmů** (${money(spent)} z ${money(inc)})." }
             "day" -> { if (days <= 0) return null; "To je v průměru **${money(spent / days)} za den** ($days dní výpisu, ${dates.min()} – ${dates.max()})." }
             else -> { if (days <= 0) return null; "Při stejném tempu asi **${money(spent / days * 365)} za rok** (odhad z $days dní výpisu – jen přepočet, ne předpověď)." } }
-        return Answer(base.text + "\n" + extra, name, Source.VYPIS, "kombinace dovedností: výpis spočítal útraty, výpočet z nich ${when (kind) { "pct" -> "procento z příjmů"; "day" -> "průměr na den"; else -> "přepočet na rok" }}")
+        return Answer(base.text + "\n" + extra, name, Source.VYPIS, "kombinace dovedností: výpis spočítal útraty, výpočet z nich ${when (kind) { "pct" -> "procento z příjmů"; "day" -> "průměr na den"; else -> "přepočet na rok" }}" + (if (prevCore != null) understoodNote(t.prev!!, null) else understoodNote(t.text, null)))
     }
     /** „kolik mi zbylo po zaplacení jídla“ = příjmy − útrata za tu kategorii (dřív úspora po VŠECH výdajích). */
     private fun remainder(t: Turn, tb: cz.axiom.vega.core.Value.Table, what: String): Answer? {

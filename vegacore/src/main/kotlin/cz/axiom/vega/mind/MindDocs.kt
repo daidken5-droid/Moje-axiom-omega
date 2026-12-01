@@ -16,11 +16,14 @@ import cz.axiom.vega.mind.Mind.Turn
  * Rozděleno z Mind.kt 30. 11. (504 řádků, 25 dovedností); pořadí a rozhodování zůstávají jen v Mind.skills / Mind.decide. */
 
 /** „kolik jsem utratil za jídlo?“, „a v říjnu?“ nad výpisem zpracovaným v této konverzaci – z tabulky pohybů, bez modelu. */
+/** K5: jak dovednosti nad výpisem pochopily otázku (filtry slovy uživatele) – JEDNO místo pro výpis, výpis s výpočtem i výpis v měně. */
+internal fun understoodNote(text: String, prev: String?): String = cz.axiom.vega.core.Statement.understood(text, prev)?.let { "; z otázky jsem vzala $it" } ?: ""
+
 internal val statement = object : Skill {
     override val name = "výpis"
     override fun answer(t: Turn) = t.table?.let { cz.axiom.vega.core.Statement.spendQuery(it, t.text, t.prev) }
         ?.let { Answer(it, name, Source.VYPIS, "dotaz na útraty nad výpisem zpracovaným v této konverzaci" +
-            (cz.axiom.vega.core.Statement.understood(t.text, t.prev)?.let { u -> "; z otázky jsem vzala $u" } ?: "")) }
+            understoodNote(t.text, t.prev)) }
 }
 
 /** „ulož pohyby / kategorie / pravidelné platby do Excelu“ nad výpisem z této konverzace (dřív Ops.exportFollowUp). Obecné „ulož to“ sem nepatří. */

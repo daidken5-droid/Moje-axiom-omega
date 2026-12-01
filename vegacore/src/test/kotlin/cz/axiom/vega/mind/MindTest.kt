@@ -428,4 +428,15 @@ class MindTest {
         why("a o víkendu?", "kolik jsem utratil v říjnu").let { assertTrue(it.contains("„o víkendu“") && it.contains("„v říjnu“") && it.contains("navazuje"), it) }
         why("kolik jsem utratil").let { assertTrue(it.startsWith("dotaz na útraty") && !it.contains("„"), it) }
     }
+    /** Noc 1. 12. (K5): i kombinované dovednosti nad výpisem (výpočet, měna) řeknou v „proč?“, jak otázku pochopily – jedno místo (understoodNote). */
+    @Test fun combinedStatementSkillsNameFiltersToo() {
+        val tb = cz.axiom.vega.core.Value.Table(listOf("Datum", "Částka", "Popis"), listOf(listOf("2026-10-02", "-400,00", "Albert"), listOf("2026-11-01", "-250,00", "Albert Praha"),
+            listOf("2026-11-03", "-1 000,00", "Lidl"), listOf("2026-11-05", "30 000,00", "Výplata")))
+        val cnb = cz.axiom.vega.calc.CnbRates.parse("27.11.2026 #230\nzemě|měna|množství|kód|kurz\nEMU|euro|1|EUR|25,000\n")
+        fun ans(q: String, prev: String? = null) = assertIs<Mind.Answer>(Mind.decide(Mind.Turn(q, now, table = tb, prev = prev, rates = { cnb })))
+        ans("kolik jsem utratil o víkendu v eurech").let { assertEquals("výpis v měně", it.skill); assertTrue(it.why.contains("„o víkendu“"), it.why) }
+        ans("a v eurech?", "kolik jsem utratil o víkendu").let { assertTrue(it.why.contains("„o víkendu“"), it.why) }
+        ans("kolik procent z příjmů jsem utratil mimo jídlo").let { assertEquals("výpis s výpočtem", it.skill); assertTrue(it.why.contains("„mimo jídlo“"), it.why) }
+        ans("kolik je to procent z příjmů?", "kolik jsem utratil v říjnu").let { assertTrue(it.why.contains("„v říjnu“"), it.why) }
+    }
 }
