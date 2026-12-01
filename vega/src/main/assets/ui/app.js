@@ -23,6 +23,9 @@ const S = {
 };
 
 /* ------------------------------------------------------------------ drobnosti */
+/** Bez diakritiky a velkých písmen – hledání v UI stejně jako hledání v obsahu konverzací (Text.norm v Ops): „pocasi“ najde „Počasí“. */
+function fold(x) { return String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); }
+function titleHits(chats, q) { const n = fold(q); return n ? chats.filter(c => fold(c.title).includes(n)) : chats.slice(0, 30); }
 function toast(t, ms = 3800) {
   document.querySelectorAll('.toast').forEach(x => x.remove());
   const el = document.createElement('div'); el.className = 'toast'; el.textContent = t; el.setAttribute('role', 'status');
@@ -1329,13 +1332,13 @@ document.addEventListener('change', e => {
 document.addEventListener('input', e => {
   if (e.target.id === 'input') { autosize(); renderChips(); document.body.classList.add('typing'); clearTimeout(S.typingT); S.typingT = setTimeout(() => document.body.classList.remove('typing'), 900); }
   if (e.target.id === 'chatq') { const q = e.target.value.trim().toLowerCase(); const l = $('#chatlist'); if (!l) return;
-    const byTitle = q ? (S.allChats || []).filter(c => String(c.title || '').toLowerCase().includes(q)) : (S.allChats || []).slice(0, 30);
+    const byTitle = titleHits(S.allChats || [], q);
     l.innerHTML = byTitle.map(chatRow).join('') || '<div class="dnote">Hledám…</div>';
     clearTimeout(S.chatqT); if (q.length >= 2) S.chatqT = setTimeout(() => { if ($('#chatq')?.value.trim().toLowerCase() !== q) return;
       const hits = (call('searchChats', q) || []).filter(h => !byTitle.some(c => c.id === h.id));
       l.innerHTML = byTitle.map(chatRow).join('') + hits.map(h => chatRow(h).replace('</button>', `<small class="note" style="display:block">…${esc(h.snippet)}…</small></button>`)).join('') || '<div class="dnote">Nic nenalezeno</div>'; }, 250);
     return; }
-  if (e.target.id === 'toolq') { const q = e.target.value.toLowerCase(); const ts = (S.tools || []).filter(t => (t.title + ' ' + t.description).toLowerCase().includes(q)); $('#toollist').innerHTML = toolList(ts, [...new Set(ts.map(t => t.group))]); }
+  if (e.target.id === 'toolq') { const q = fold(e.target.value); const ts = (S.tools || []).filter(t => fold(t.title + ' ' + t.description).includes(q)); $('#toollist').innerHTML = toolList(ts, [...new Set(ts.map(t => t.group))]); }
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && !e.shiftKey && !isTouch && e.target.id === 'input') { e.preventDefault(); send(); }

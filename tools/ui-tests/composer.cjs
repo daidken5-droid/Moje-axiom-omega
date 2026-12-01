@@ -114,6 +114,9 @@ assert.ok(!/data-act="regen"/.test(field('#stream').innerHTML)&&/data-act="copyM
 mock.messages=[{role:'user',text:'kolik dní do Vánoc?'},{role:'vega',text:'Do Štědrého dne (24. 12. 2026) zbývá 23 dní, to jsou tři týdny a dva dny.',src:'core'}];
 run("S.space={kind:'chat',id:'c3'}; S.busy=false; S.mc=null; render()");run('renderStream()');
 assert.ok(!/data-act="regen"/.test(field('#stream').innerHTML),'odpověď jádra bez Znovu');
+// 1. 12.: hledání názvu konverzace a nástroje bez diakritiky jako hledání v obsahu (Text.norm v Ops) – „pocasi“ najde „Počasí v Brně“
+assert.equal(run("titleHits([{id:'1',title:'Počasí v Brně'},{id:'2',title:'Výpis'}],'pocasi').map(c=>c.id).join()"),'1');
+assert.equal(run("titleHits([{id:'1',title:'Počasí'}],'').length"),1);
 // kolo 19: návrh na už položenou otázku (po kartě výpisu) zmizí, ostatní zůstanou; nová karta = znovu všechny
 const stc={type:'run',run:'r9',value:{kind:'TABLE',headers:['Měsíc','Příjmy','Výdaje','Saldo','Pohybů'],rows:[]}};
 mock.messages=[{role:'user',text:'Zpracuj výpis z banky.'},{role:'vega',text:'Výpis zpracován.',card:stc},{role:'user',text:'za co utrácím nejvíc'},{role:'vega',text:'Nejvíc utrácíš za: **Bydlení**.\n_bez modelu_'}];
