@@ -504,6 +504,12 @@ object Statement {
         }
         return out.joinToString("") { " $it" }
     }
+    /** Měsíce (rrrr-mm) pojmenované v otázce, jak je vybírá výpis – aby výpočty nad útratou (průměr na den, rok) braly STEJNÉ období. */
+    fun monthsIn(t: Value.Table, raw: String): List<String> {
+        val q = cz.axiom.vega.base.Text.fold(raw).lowercase()
+        val months = t.rows.mapNotNull { r -> r.getOrNull(0)?.takeIf { Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(it) }?.take(7) }.distinct().sorted()
+        return MONTH_RX.indices.filter { MONTH_RX[it].containsMatchIn(q) }.mapNotNull { mi -> months.lastOrNull { it.endsWith("-%02d".format(mi + 1)) } }
+    }
     private val GENERIC = listOf("jidl", "potravin", "bydlen", "najem", "najm", "energi", "elektri", "plyn", "vod", "benzin", "naft", "palivo", "doprav", "restaura", "obed", "kafe", "kav",
         "zdravi", "lek", "drogeri", "obleceni", "nakup", "telefon", "mobil", "internet", "predplat", "pojist", "det", "skol", "volny", "zabav", "kultur", "sport", "dovolen", "hotovost", "uver", "hypotek", "dan", "urad", "poplat")
     private const val WEEKEND = "\\bo vikend\\w*|\\bvikendov\\w*|\\bv sobotu a (v )?nedeli|\\bo sobotach a nedelich"

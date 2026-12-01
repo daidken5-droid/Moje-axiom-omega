@@ -248,10 +248,13 @@ internal val statementCalc = object : Skill {
         // dotaz na útratu bez úpravy („kolik jsem utratil za jídlo“) → dovednost „výpis“
         val core = prevCore ?: q.replace(pct, "kolik jsem utratil").replace(perDay, " ").replace(Regex(",? ?kdyz to tak pujde dal|stejnym tempem|za rok|rocne|na rok|takhle"), " ").replace(Regex("\\s+"), " ").trim()
         val base = statement.answer(t.copy(text = if (core.contains("utrat")) core else "kolik jsem utratil $core", prev = null)) as? Answer ?: return null
-        val m = BOLD_KC.find(base.text) ?: return null
-        val spent = kotlin.math.abs(kcValue(m.groupValues[1]) ?: return null)
+        // víc měsíců („v říjnu a v listopadu“) = řádky „• …“ – sečíst je (dřív jen první částka); řádek „Rozdíl“ se nepočítá
+        val each = base.text.lines().filter { it.startsWith("• ") }.mapNotNull { l -> BOLD_KC.find(l)?.let { kcValue(it.groupValues[1]) } }
+        val spent = if (each.size >= 2) each.sumOf { kotlin.math.abs(it) } else kotlin.math.abs(kcValue((BOLD_KC.find(base.text) ?: return null).groupValues[1]) ?: return null)
         val ai = tb.headers.indexOfFirst { cz.axiom.vega.base.Text.query(it).startsWith("castk") }.takeIf { it >= 0 } ?: return null
-        val dates = tb.rows.mapNotNull { r -> r.getOrNull(0)?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() } }
+        // dny ze STEJNÉHO období jako otázka (měsíc z otázky), ne z celého výpisu
+        val months = cz.axiom.vega.core.Statement.monthsIn(tb, core)
+        val dates = tb.rows.filter { r -> months.isEmpty() || months.any { m -> r.getOrNull(0)?.startsWith(m) == true } }.mapNotNull { r -> r.getOrNull(0)?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() } }
         val days = if (dates.size >= 2) java.time.temporal.ChronoUnit.DAYS.between(dates.min(), dates.max()) + 1 else 0L
         val extra = when (kind) {
             "pct" -> { val inc = income(tb, ai)

@@ -410,4 +410,12 @@ class MindTest {
         assertTrue(a.text.contains("nenašel") && !a.text.contains("Ušetřil"), a.text)
         assertEquals("výpis s výpočtem", a.skill)
     }
+    /** Noc 1. 12.: výpis s výpočtem bral u dvou měsíců jen první částku a průměr na den dělil dny CELÉHO výpisu i u jednoho měsíce. */
+    @Test fun statementCalcUsesTheSamePeriodAsTheQuestion() {
+        val tb = cz.axiom.vega.core.Value.Table(listOf("Datum", "Částka", "Popis"), listOf(listOf("2026-10-02", "-400,00", "Albert"), listOf("2026-11-01", "-250,00", "Albert Praha"),
+            listOf("2026-11-03", "-1 000,00", "Lidl"), listOf("2026-11-05", "30 000,00", "Výplata"), listOf("2026-10-20", "-259,00", "Netflix")))
+        fun ask(q: String) = assertIs<Mind.Answer>(Mind.decide(Mind.Turn(q, now, table = tb))).text.replace('\u00A0', ' ').replace('\u202F', ' ')
+        ask("kolik procent z příjmů jsem utratil v říjnu a v listopadu").let { assertTrue(it.contains("6,36 % příjmů") && it.contains("1 909 Kč z 30 000 Kč"), it) }
+        ask("kolik jsem utratil v listopadu za den v průměru").let { assertTrue(it.contains("**250 Kč za den**") && it.contains("5 dní"), it) }
+    }
 }
