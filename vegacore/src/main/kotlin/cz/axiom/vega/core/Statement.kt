@@ -493,7 +493,8 @@ object Statement {
     private val FU_MONTH by lazy { Regex("(?:\\b(?:v|ve|za|na)\\s+)?(?:" + MONTH_RX.joinToString("|") { it.pattern } + ")|\\b(minul\\w*|predchozi|tento|tenhle|tomto|tomhle|letosni)\\s+mesic\\w*") }
     private val FU_WEEK by lazy { Regex("$WEEKEND|$WEEKDAYS") }
     private val FU_EXCL = Regex("\\b(mimo|krome|bez)\\s+\\p{L}{3,}")
-    private val FU_SUBJ = Regex("\\b(za|u|ve?)\\s+\\p{L}{3,}")
+    // měna („v eurech“, „v dolarech“) není předmět útraty – řeší ji „výpis v měně“
+    private val FU_SUBJ = Regex("\\b(za|u|ve?)\\s+(?!(?:eur|dolar|usd|libr|gbp|frank|chf|zlot|pln|korun|kc\\b|czk))\\p{L}{3,}")
     /**
      * K5 – jak výpis otázku pochopil, SLOVY UŽIVATELE („v říjnu“, „o víkendu“, „mimo jídlo“, „za benzín“) pro „proč?“.
      * Stejné regexy jako navazování ([carried]); fold zachovává délku, takže úsek z původního textu sedí. null = bez filtru.

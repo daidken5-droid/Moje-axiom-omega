@@ -47,4 +47,10 @@ class MerchantQueryTest {
         // nový filtr téhož druhu nahrazuje starý
         f("a v říjnu?", "kolik jsem utratil v listopadu").let { assertTrue(it, it.contains("říjen 2026") && !it.contains("listopad")) }
     }
+    /** Noc 1. 12.: měna („v eurech“) není předmět útraty – nepatří do „jak jsem pochopila“ ani do přenášených filtrů. */
+    @Test fun currencyIsNotASubject() {
+        org.junit.Assert.assertEquals("„o víkendu“", Statement.understood("kolik jsem utratil o víkendu v eurech"))
+        org.junit.Assert.assertEquals("„v říjnu“, „o víkendu“ (navazuje na předchozí otázku)", Statement.understood("a v říjnu?", "kolik jsem utratil o víkendu v dolarech"))
+        org.junit.Assert.assertEquals("„za jídlo“", Statement.understood("kolik jsem utratil za jídlo"))
+    }
 }
