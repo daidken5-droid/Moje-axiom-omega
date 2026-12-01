@@ -448,4 +448,11 @@ class MindTest {
         val b = assertIs<Mind.Answer>(Mind.decide(Mind.Turn("kolik jsem utratil tento měsíc za den v průměru", now, table = tb))).text.replace('\u00A0', ' ').replace('\u202F', ' ')
         assertTrue(b.contains("listopad 2026") && b.contains("5 dní"), b)
     }
+    /** Den 1. 12. (návrh z noci): „kolik mi zbylo po zaplacení ponožek“ (věc, kterou výpis nezná) propadlo do celkového salda („Ušetřil jsi …“). */
+    @Test fun remainderOfUnknownThingIsHonest() {
+        val tb = cz.axiom.vega.core.Value.Table(listOf("Datum", "Částka", "Popis"), listOf(listOf("2026-11-03", "-1 000,00", "Lidl"), listOf("2026-11-05", "30 000,00", "Výplata")))
+        val a = assertIs<Mind.Answer>(Mind.decide(Mind.Turn("kolik mi zbylo po zaplacení ponožek", now, table = tb)))
+        assertTrue(!a.text.contains("Ušetřil") && a.text.contains("ponož"), a.text)
+        assertEquals("výpis s výpočtem", a.skill)
+    }
 }

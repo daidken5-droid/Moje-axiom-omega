@@ -266,7 +266,10 @@ internal val statementCalc = object : Skill {
     }
     /** „kolik mi zbylo po zaplacení jídla“ = příjmy − útrata za tu kategorii (dřív úspora po VŠECH výdajích). */
     private fun remainder(t: Turn, tb: cz.axiom.vega.core.Value.Table, what: String): Answer? {
-        val base = statement.answer(t.copy(text = "kolik jsem utratil za $what", prev = null)) as? Answer ?: return null
+        // věc, kterou výpis nepozná („ponožky“) → říct to (dřív null → „výpis“ odpověděl celkovým saldem, jako by to byla odpověď)
+        val base = statement.answer(t.copy(text = "kolik jsem utratil za $what", prev = null)) as? Answer
+            ?: return Answer("Platbu za „${t.text.substringAfterLast("po ").substringAfter(' ').trim().trimEnd('?', '.', '!')}“ ve výpisu nepoznám – kategorie určuji podle obchodníka v popisu. Zkus název obchodu (např. „po zaplacení Lidlu“).",
+                name, Source.VYPIS, "kombinace: útratu za „$what“ výpis nezná, odečíst není co")
         // taková platba ve výpisu není → říct to (dřív null → „výpis“ odpověděl celkovým saldem, jako by to byla odpověď)
         val m = BOLD_KC.find(base.text) ?: return Answer(base.text, name, Source.VYPIS, "kombinace: útrata za „$what“ ve výpisu není, odečíst není co")
         val spent = kotlin.math.abs(kcValue(m.groupValues[1]) ?: return null)
