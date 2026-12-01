@@ -549,6 +549,8 @@ object Statement {
     private val LAST_N = Regex("\\bposledn\\w*\\s+(\\d{1,3})\\s+dn\\w*")
     private val WEEKDAY_RX = listOf("pondeli", "uter[yi]", "stred[ua]", "ctvrte?k", "pate?k", "sobot[ua]", "nedel[ie]")
     /** Relativní dny od [today] („včera“, „v sobotu“, „tento / minulý týden“, „posledních 7 dní“) → (od, do, popis do odpovědi); null = otázka žádné nemá. */
+    /** Relativní dny z otázky uživatele (s diakritikou) – pro výpočty nad stejným obdobím jako výpis (průměr na den, rok). */
+    fun dayRangeOf(raw: String, today: java.time.LocalDate) = dayRange(cz.axiom.vega.base.Text.norm(raw), today)
     private fun dayRange(q: String, today: java.time.LocalDate): Triple<java.time.LocalDate, java.time.LocalDate, String>? {
         fun d(x: java.time.LocalDate) = "${x.dayOfMonth}. ${x.monthValue}."
         fun one(x: java.time.LocalDate, w: String) = Triple(x, x, "$w (${d(x)})")

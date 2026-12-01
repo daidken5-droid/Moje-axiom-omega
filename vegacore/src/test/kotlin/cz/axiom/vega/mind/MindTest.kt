@@ -464,4 +464,13 @@ class MindTest {
         ask("kolik procent z příjmů jsem utratil v prosinci").let { assertTrue(it.contains("1,00 % příjmů") && it.contains("Za prosinec nejsou příjmy"), it) }
         ask("kolik procent z příjmů jsem utratil").let { assertTrue(it.contains("3,80 % příjmů") && it.contains("1 900 Kč z 50 000 Kč"), it) }
     }
+    /** Den 1. 12.: průměr na den / přepočet na rok u „minulý týden“, „včera“ dělil dny CELÉHO výpisu – teď dny téhož období. */
+    @Test fun perDayUsesRelativeDayRange() {
+        val tb = cz.axiom.vega.core.Value.Table(listOf("Datum", "Částka", "Popis"), listOf(listOf("2026-11-02", "-700,00", "Lidl"), listOf("2026-11-28", "-1 000,00", "Lidl"),
+            listOf("2026-11-29", "-400,00", "Shell"), listOf("2026-11-05", "30 000,00", "Výplata")))
+        val n = java.time.ZonedDateTime.of(2026, 11, 30, 10, 0, 0, 0, java.time.ZoneId.of("Europe/Prague"))
+        fun ask(q: String) = assertIs<Mind.Answer>(Mind.decide(Mind.Turn(q, n, table = tb))).text.replace('\u00A0', ' ').replace('\u202F', ' ')
+        ask("kolik jsem utratil minulý týden za den v průměru").let { assertTrue(it.contains("**200 Kč za den**") && it.contains("7 dní"), it) }
+        ask("kolik jsem utratil včera za rok stejným tempem").let { assertTrue(it.contains("**146 000 Kč za rok**"), it) }
+    }
 }
