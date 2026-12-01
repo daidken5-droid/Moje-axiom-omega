@@ -345,7 +345,7 @@ object Statement {
         val q = cz.axiom.vega.base.Text.fold(raw).lowercase()
         // eliptická navazující otázka („a v říjnu?“, „a za benzín?“, „a kolik za jídlo?“) → doplnit podle PŘEDCHOZÍ otázky k výpisu
         if (prev != null) {
-            val e = Regex("^a (?:co |kolik |jak )?((?:v|ve|za|u|na|o|mimo|krome|bez|v lidlu|minul\\w*|predchozi|tento|tenhle|celkem|co |prijmy|vydaje)\\b.*)$").find(q.trim().trimEnd('?', '!', '.'))
+            val e = FU_ELLIPSIS.find(q.trim().trimEnd('?', '!', '.'))
             if (e != null && q.split(' ').size <= 7 && spendQuery(t, prev) != null) {
                 val p = cz.axiom.vega.base.Text.fold(prev).lowercase()
                 val kind = when {
@@ -489,10 +489,29 @@ object Statement {
     }
     /* Navazující otázka („a v říjnu?“, „a o víkendu?“, „a mimo jídlo?“) převezme z předchozí každý filtr, který sama nemění:
      * měsíc, víkend / všední dny, vyloučení, předmět („za jídlo“, „v Lidlu“). Nový filtr téhož druhu starý nahrazuje. */
-    private val FU_MONTH by lazy { Regex(MONTH_RX.joinToString("|") { it.pattern } + "|\\b(minul\\w*|predchozi|tento|tenhle|tomto|tomhle|letosni)\\s+mesic\\w*") }
+    private val FU_ELLIPSIS = Regex("^a (?:co |kolik |jak )?((?:v|ve|za|u|na|o|mimo|krome|bez|v lidlu|minul\\w*|predchozi|tento|tenhle|celkem|co |prijmy|vydaje)\\b.*)$")
+    private val FU_MONTH by lazy { Regex("(?:\\b(?:v|ve|za|na)\\s+)?(?:" + MONTH_RX.joinToString("|") { it.pattern } + ")|\\b(minul\\w*|predchozi|tento|tenhle|tomto|tomhle|letosni)\\s+mesic\\w*") }
     private val FU_WEEK by lazy { Regex("$WEEKEND|$WEEKDAYS") }
     private val FU_EXCL = Regex("\\b(mimo|krome|bez)\\s+\\p{L}{3,}")
     private val FU_SUBJ = Regex("\\b(za|u|ve?)\\s+\\p{L}{3,}")
+    /**
+     * K5 – jak výpis otázku pochopil, SLOVY UŽIVATELE („v říjnu“, „o víkendu“, „mimo jídlo“, „za benzín“) pro „proč?“.
+     * Stejné regexy jako navazování ([carried]); fold zachovává délku, takže úsek z původního textu sedí. null = bez filtru.
+     */
+    fun understood(raw: String, prev: String? = null): String? {
+        fun picks(s: String): Map<String, List<String>> {
+            val q = cz.axiom.vega.base.Text.fold(s).lowercase()
+            fun raws(rx: Regex, x: String) = rx.findAll(x).map { s.substring(it.range).trim() }.toList()
+            val blank = listOf(FU_MONTH, FU_WEEK, FU_EXCL).fold(q) { acc, rx -> rx.replace(acc) { " ".repeat(it.value.length) } }
+            return mapOf("m" to raws(FU_MONTH, q), "w" to raws(FU_WEEK, q), "x" to raws(FU_EXCL, q), "s" to raws(FU_SUBJ, blank).take(1)).filterValues { it.isNotEmpty() }
+        }
+        val cur = picks(raw)
+        val follow = prev != null && FU_ELLIPSIS.containsMatchIn(cz.axiom.vega.base.Text.norm(raw).trimEnd('?', '!', '.'))
+        val all = if (!follow) cur else picks(prev!!).filterKeys { k -> k !in cur && (k !in setOf("x", "s") || ("x" !in cur && "s" !in cur)) } + cur
+        val parts = listOf("m", "w", "x", "s").flatMap { all[it].orEmpty() }.distinct()
+        if (parts.isEmpty()) return null
+        return parts.joinToString(", ") { "„$it“" } + (if (follow) " (navazuje na předchozí otázku)" else "")
+    }
     private fun carried(prev: String, part: String): String {
         fun rest(s: String) = listOf(FU_MONTH, FU_WEEK, FU_EXCL).fold(s) { acc, rx -> rx.replace(acc, " ") }
         val subj = { s: String -> FU_SUBJ.find(rest(s))?.value }

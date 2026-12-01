@@ -19,7 +19,8 @@ import cz.axiom.vega.mind.Mind.Turn
 internal val statement = object : Skill {
     override val name = "výpis"
     override fun answer(t: Turn) = t.table?.let { cz.axiom.vega.core.Statement.spendQuery(it, t.text, t.prev) }
-        ?.let { Answer(it, name, Source.VYPIS, "dotaz na útraty nad výpisem zpracovaným v této konverzaci") }
+        ?.let { Answer(it, name, Source.VYPIS, "dotaz na útraty nad výpisem zpracovaným v této konverzaci" +
+            (cz.axiom.vega.core.Statement.understood(t.text, t.prev)?.let { u -> "; z otázky jsem vzala $u" } ?: "")) }
 }
 
 /** „ulož pohyby / kategorie / pravidelné platby do Excelu“ nad výpisem z této konverzace (dřív Ops.exportFollowUp). Obecné „ulož to“ sem nepatří. */

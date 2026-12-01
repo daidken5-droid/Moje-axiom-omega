@@ -418,4 +418,14 @@ class MindTest {
         ask("kolik procent z příjmů jsem utratil v říjnu a v listopadu").let { assertTrue(it.contains("6,36 % příjmů") && it.contains("1 909 Kč z 30 000 Kč"), it) }
         ask("kolik jsem utratil v listopadu za den v průměru").let { assertTrue(it.contains("**250 Kč za den**") && it.contains("5 dní"), it) }
     }
+    /** Noc 1. 12. (K5): „proč?“ u výpisu říkalo jen obecné „dotaz na útraty nad výpisem“ – teď i JAK otázku pochopila (filtry slovy uživatele). */
+    @Test fun statementWhyNamesTheFiltersItUsed() {
+        val tb = cz.axiom.vega.core.Value.Table(listOf("Datum", "Částka", "Popis"), listOf(listOf("2026-10-02", "-400,00", "Albert"), listOf("2026-11-01", "-250,00", "Albert Praha"),
+            listOf("2026-11-03", "-1 000,00", "Lidl"), listOf("2026-11-05", "30 000,00", "Výplata")))
+        fun why(q: String, prev: String? = null) = assertIs<Mind.Answer>(Mind.decide(Mind.Turn(q, now, table = tb, prev = prev))).why
+        why("kolik jsem utratil mimo jídlo").let { assertTrue(it.contains("„mimo jídlo“"), it) }
+        why("o kolik víc jsem utratil v listopadu než v říjnu").let { assertTrue(it.contains("„v listopadu“") && it.contains("„v říjnu“"), it) }
+        why("a o víkendu?", "kolik jsem utratil v říjnu").let { assertTrue(it.contains("„o víkendu“") && it.contains("„v říjnu“") && it.contains("navazuje"), it) }
+        why("kolik jsem utratil").let { assertTrue(it.startsWith("dotaz na útraty") && !it.contains("„"), it) }
+    }
 }
